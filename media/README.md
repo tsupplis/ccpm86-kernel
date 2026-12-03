@@ -8,7 +8,7 @@ Root `make dist` copies the ten distribution images to the root alongside
 | --- | --- | --- |
 | `ccpm86.img` | Yes | PC-MODE/PCTMP kernel and core commands listed below |
 | `ccpmnative.img` | Yes | Native TMP kernel and the same core commands |
-| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
+| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80, RUNZ80; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
 | `ccpmext.img` | No | FM, DREDIX with HELP.EDX and LSN.EDX, PUT, GET, RDR, SYSTAT, PIP |
 | `ccpmmaint.img` | Yes | PC-MODE/PCTMP kernel, DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT, INITDIR, CONFIG, FUNCTION, SETUP, STOP, TOD, PIP |
 | `ccpmdev.img` | No | RASM86, LINK86, LIB86, XREF86, SID86, CBAS86, CRUN86, PBASIC, MBASIC.CMD, ASM80, HEXCOM |
@@ -16,6 +16,8 @@ Root `make dist` copies the ten distribution images to the root alongside
 | `ccpm86-1440.img` | Yes | 1.44MB PC-MODE/PCTMP: consolidated system, maintenance, extensions and native/DOS development tools; DOS MBASIC remains on ccpmdos.img |
 | `ccpmnative-1440.img` | Yes | 1.44MB native TMP: consolidated system, maintenance, extensions and native development tools; no DOS executables |
 | `ccpmdev-1440.img` | No | 1.44MB development companion: native assembler/linker/librarian/debugger and BASIC compiler tools, DOS Microsoft assembler/linker/librarian, source-built development commands and PIP; no MBASIC |
+
+RUNZ80 is also included on the 1.44 MB native system disk and development companion.
 
 The consolidated 1.44MB images are included in `disks.zip` by root `make dist`.
 They use the native FEAT-compatible CP/M layout (`cpm86-1440` in diskdefs),

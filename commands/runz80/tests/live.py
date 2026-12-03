@@ -20,16 +20,28 @@ def exercise(work, pce, prelim, assembler):
     shutil.copy(MEDIA / "diskdefs", work)
     twist = ROOT / "tools/cpm86twist.py"
     run(work, sys.executable, twist, "untwist", MEDIA / "ccpmtools.img", "logical")
-    run(work, "cpmrm", "-f", "ccpm86-320", "logical", "0:*")
-    source = COMMAND / "runz80.cmd"
-    shutil.copy(source, work)
+    # Keep the shipped command in its directory entry. Reclaim space on
+    # this disposable copy for the two 62 KiB loader-limit fixtures.
+    listing = subprocess.check_output(
+        ["cpmls", "-f", "ccpm86-320", "logical", "0:*"], cwd=work, text=True
+    ).lower().split()
+    keep = "runz80.cmd"
+    assert keep in listing, "Tools image is missing RUNZ80.CMD"
+    run(work, "cpmcp", "-f", "ccpm86-320", "logical", "0:" + keep, keep)
+    assert (work / keep).read_bytes() == (COMMAND / keep).read_bytes(), "Stale tools image"
+    discard = ["0:" + name for name in listing if name not in ("0:", keep)]
+    run(work, "cpmrm", "-f", "ccpm86-320", "logical", *discard)
     fixture(work, "smoke", (HERE / "smoke.asm").read_text())
     fixture(work, "page", (HERE / "page.asm").read_text())
     fixture(work, "search", (HERE / "search.asm").read_text())
     fixture(work, "random", (HERE / "random.asm").read_text())
     fixture(work, "args", (ROOT / "tools/816/args.asm").read_text())
     fixture(work, "fileio", (ROOT / "tools/816/fileio.asm").read_text())
+    fixture(work, "biosdisk", (HERE / "biosdisk.asm").read_text())
+    fixture(work, "bdos", (HERE / "bdos.asm").read_text())
+    fixture(work, "biosio", (ROOT / "tools/816/biosio.asm").read_text())
     expected = bytes(range(128))
+    (work / "before.dat").write_bytes(expected)
     (work / "input.dat").write_bytes(expected)
     prefix = b"".join(bytes([n]) * 128 for n in range(256))
     last_record_data = b"\xa5" + expected[1:]
@@ -47,8 +59,9 @@ def exercise(work, pce, prelim, assembler):
     (work / "limit.com").write_bytes(image)
     (work / "large.com").write_bytes(image + bytes(128))
     (work / "empty.com").touch()
-    names = [source.name, "smoke.com", "fileio.com", "args.com", "page.com", "input.dat", "limit.com", "large.com", "empty.com"]
+    names = ["smoke.com", "fileio.com", "args.com", "page.com", "input.dat", "limit.com", "large.com", "empty.com"]
     names.extend(["search.com", "find1.key", "find2.key", "random.com", "random.dat"])
+    names.extend(["biosdisk.com", "bdos.com", "biosio.com", "before.dat"])
     if prelim:
         shutil.copy(prelim, work / "prelim.com")
         names.append("prelim.com")
@@ -71,8 +84,23 @@ def exercise(work, pce, prelim, assembler):
         try:
             m = Monitor(proc, work)
             m.wait("A>", prompt="A>")
+            m.command("help runz80")
+            assert "RUNZ80 [d:]name[.COM] [arguments]" in m.wait("HELP>", prompt="HELP>")
+            m.send("key Return")
+            m.wait("A>", prompt="A>")
             m.command("b:")
             m.wait("B>", prompt=True)
+            m.command("runz80 bdos")
+            m.wait("EDIT LINE NOW")
+            for key in ("a", "b", "Backspace", "c", "Return"):
+                m.send("key " + key + "\nc 18000")
+            m.wait("BDOS SERVICES OK", prompt=True)
+            m.command("runz80 biosdisk")
+            m.wait("BIOS DISK OK", prompt=True)
+            m.command("runz80 biosio")
+            m.wait("BIOS INPUT READY")
+            m.send("key k")
+            m.wait("X BIOS OK", prompt=True)
             m.command("runz80 search find?.key")
             m.wait("DIRECTORY SEARCH OK", prompt=True)
             m.command("runz80 random")
@@ -105,6 +133,19 @@ def exercise(work, pce, prelim, assembler):
     run(work, sys.executable, twist, "untwist", "ccpmtools.img", "after")
     run(work, "cpmcp", "-f", "ccpm86-320", "after", "0:output.dat", "result")
     assert (work / "result").read_bytes() == expected
+    run(work, "cpmcp", "-f", "ccpm86-320", "after", "0:after.dat", "renamed")
+    assert (work / "renamed").read_bytes() == expected
+    files = subprocess.check_output(
+        ["cpmls", "-f", "ccpm86-320", "after"], cwd=work, text=True
+    ).lower().split()
+    assert "before.dat" not in files
+    listing = subprocess.check_output(
+        ["cpmls", "-l", "-f", "ccpm86-320", "after", "0:after.dat", "0:input.dat"],
+        cwd=work, text=True
+    )
+    modes = {line.split()[-1].lower(): line.split()[0] for line in listing.splitlines()
+             if line.startswith("-")}
+    assert modes["after.dat"][1:3] == "r-" and modes["input.dat"][1:3] == "rw", listing
     modified = b"\x5a" + last_record_data[1:]
     for name, contents in (("random.dat", prefix + modified),
                            ("filled.dat", bytes(256) + modified)):

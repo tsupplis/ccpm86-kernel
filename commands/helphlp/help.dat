@@ -1526,6 +1526,21 @@
     Run an 8080 CP/M 2.2 program on a NEC V20 or V30.
     In native TMP, you can also type NAME.COM directly.
 
+///1RUNZ80
+    Syntax:
+
+    RUNZ80 [d:]name[.COM] [arguments]
+
+    Explanation:
+
+    Run a CP/M 2.2 COM program using a software Z80 on the 8086 or 8088.
+    The program has a 62 KiB TPA and uses Concurrent CP/M for file and
+    console I/O. Use the tools disk on a 320 KiB system.
+
+    Examples:
+
+    B:RUNZ80 A:ASM HELLO
+
 ///1SDIR
     Syntax:
 

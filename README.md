@@ -11,6 +11,11 @@ multitasking CP/M-80 environment.** Unmodified 8080 CP/M 2.2 applications can
 run on separate consoles alongside native CP/M-86 commands. The PC-MODE
 edition can also run supported DOS programs at the same time.
 
+On an 8086 or 8088, or when Z80 code needs to be executed `RUNZ80 NAME.COM` runs CP/M 2.2 
+programs using a software Z80 with a 62 KiB TPA. It ships on the 320 KiB tools disk, the
+1.44 MB native system disk and the 1.44 MB development companion. [RUNZ80](commands/runz80/README.md)
+It is of course much slower than V20 native speed but benefit from direct OS native services.
+
 ## CCP/M-816 — multitasking CP/M-80
 
 Start a calculation on console 0, press `Ctrl+Alt+2` to switch to console 1,
@@ -189,7 +194,7 @@ affected. See `HELP PUT`, `HELP GET` and `HELP RDR`.
 | --- | --- | --- |
 | `ccpm86.img` | Yes | PC-MODE/PCTMP kernel and core commands listed below |
 | `ccpmnative.img` | Yes | Native TMP kernel and the same core commands |
-| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
+| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80, RUNZ80; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
 | `ccpmext.img` | No | FM, DREDIX with HELP.EDX and LSN.EDX, PUT, GET, RDR, SYSTAT, PIP |
 | `ccpmmaint.img` | Yes | PC-MODE/PCTMP kernel, DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT, INITDIR, CONFIG, FUNCTION, SETUP, STOP, TOD, PIP |
 | `ccpmdev.img` | No | RASM86, LINK86, LIB86, XREF86, SID86, CBAS86, CRUN86, PBASIC, MBASIC.CMD, ASM80, HEXCOM |
@@ -270,6 +275,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `set` | Set file and drive attributes | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `setup` | Customize IBM PC/XT XIOS settings | Original | Reverse engineered from CCP/M-86 |  |
 | `show` | Display disk space and drive information | — | Recompiled from CCP/M-86 3.1 and adapted, Y2K patched |  |
+| `runz80` | Run a CP/M 2.2 COM program with a software Z80 | — | Aztec C |  |
 | `run80` | Run an 8080 CP/M COM on a NEC V20/V30 | — | Project command for both personalities |  |
 | `setdef` | Display/change the per-console command drive list; fixed system fallback | — | New, Source-built `SETDEF.CMD`; local kernel extension |  |
 | `stop` | List processes and request termination | — | Ported from the maintained CDOS reconstruction; standard CCP/M 3.1 services |  |

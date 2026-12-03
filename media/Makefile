@@ -31,7 +31,9 @@ WINDOW_COMMANDS = ../commands/window/window.cmd ../commands/window/wmenu.cmd
 WINDOW_SAMPLES = ../base/carddeck.sub ../base/clear.sub \
     ../base/glass.sub ../base/wordproc.sub
 
-TOOLS_COMMANDS = $(PC_TOOLS) ../commands/stop/stop.cmd ../commands/asm86/asm86.cmd ../commands/ddt86/ddt86.cmd \
+RUNZ80_FILES = ../commands/runz80/runz80.cmd ../commands/runz80/LICENSE.md
+
+TOOLS_COMMANDS = $(RUNZ80_FILES) $(PC_TOOLS) ../commands/stop/stop.cmd ../commands/asm86/asm86.cmd ../commands/ddt86/ddt86.cmd \
     ../commands/gencmd/gencmd.cmd ../commands/genccpm/genccpm.cmd \
     ../commands/print/print.cmd ../commands/vcmode/vcmode.cmd \
     ../commands/tod/tod.cmd ../commands/era/eraq.cmd \
@@ -199,14 +201,14 @@ ccpm86-1440.img: ../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMAND
 	cpmls -T raw -F -f cpm86-1440 $@.tmp '0:*.*'
 	mv $@.tmp $@
 
-ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
+ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys $(RUNZ80_FILES) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
 	$(PYTHON) -c "import sys; sys.stdout.buffer.write(b'\xe5' * 1474560)" > $@.tmp
 	mkfs.cpm -f cpm86-1440 $@.tmp
 	dd if=../commands/dskmaint/bootsect.bin of=$@.tmp bs=1 conv=notrunc 2>/dev/null
 	printf '\001\220' | dd of=$@.tmp bs=1 seek=510 conv=notrunc 2>/dev/null
 	dd if=../commands/dskmaint/loader.bin of=$@.tmp bs=1 seek=2304 conv=notrunc 2>/dev/null
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../kernel/sysgen/ccpm-native.sys 0:CCPM.SYS
-	cpmcp -T raw -f cpm86-1440 $@.tmp $(LARGE_COMMANDS) startup.0 0:
+	cpmcp -T raw -f cpm86-1440 $@.tmp $(RUNZ80_FILES) $(LARGE_COMMANDS) startup.0 0:
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmchattr -T raw -f cpm86-1440 $@.tmp s 0:BATCH.CMD
 	cpmls -T raw -F -f cpm86-1440 $@.tmp '0:*.*'
@@ -214,7 +216,7 @@ ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys $(LARGE_COMMANDS) startup.
 
 
 # Development companion: native and DOS toolchains, deliberately no MBASIC.
-DEV1440_COMMANDS = ../dev/rasm86.cmd ../dev/link86.cmd ../dev/lib86.cmd \
+DEV1440_COMMANDS = $(RUNZ80_FILES) ../dev/rasm86.cmd ../dev/link86.cmd ../dev/lib86.cmd \
     ../dev/xref86.cmd ../dev/sid86.cmd ../dev/cbas86.cmd ../dev/crun86.cmd \
     ../dev/pbasic.cmd ../dev/exe2bin.exe ../dev/mslib.exe ../dev/mslink.exe \
     ../dev/msmasm.exe ../commands/asm80/asm80.cmd ../commands/asm86/asm86.cmd \
@@ -240,7 +242,7 @@ check-large: $(LARGE_IMAGES)
 	    case $$image in \
 	      ccpmdev-1440.img) sources='$(DEV1440_COMMANDS) ../commands/pip/pip4.cmd' ;; \
 	      ccpm86-1440.img) sources='../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
-	      ccpmnative-1440.img) sources='../kernel/sysgen/ccpm-native.sys $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
+	      ccpmnative-1440.img) sources='../kernel/sysgen/ccpm-native.sys $(RUNZ80_FILES) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
 	    esac; \
 	    for source in $$sources; do \
 	        name=$${source##*/}; \

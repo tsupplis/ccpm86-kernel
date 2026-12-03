@@ -83,7 +83,7 @@ int main(int argc, char **argv)
         return 1;
     }
     guest_enter();
-    while (cpu.pc != WARM_BOOT) {
+    for (;;) {
         if (cpu.pc == BDOS_GATE) {
             if (cpu.c == 0)
                 break;
@@ -91,6 +91,11 @@ int main(int argc, char **argv)
                 error = "Unsupported BDOS function";
                 break;
             }
+        } else if (cpu.pc >= BIOS_TRAPS && cpu.pc < BIOS_TRAPS + BIOS_COUNT) {
+            unsigned entry = cpu.pc - BIOS_TRAPS;
+            if (entry < 2)      /* cold boot or warm boot */
+                break;
+            guest_bios(&cpu, entry);
         }
         z80_step(&cpu);
         if (cpu.halted) {
