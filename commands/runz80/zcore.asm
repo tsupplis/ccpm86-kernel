@@ -54,8 +54,26 @@ boundary:
         jmp     service         ; comparison harness executes one guest instruction
         endif
         cmp     si,0f900h
-        jb      fetch
-        je      service
+        jae     high_pc         ; ordinary guest code falls through to fetch
+fetch:
+        mov     di,offset zl
+prefix_fetch:
+        ; Only the low seven bits count fetches. Recombine bit 7 on read or exit.
+        inc     bp
+        mov     dl,es:[si]
+        inc     si
+        xor     bh,bh
+        mov     bl,dl
+        shl     bx,1
+        jmp     word ptr optable[bx]
+use_ix:
+        mov     di,offset zix
+        jmp     prefix_fetch
+use_iy:
+        mov     di,offset ziy
+        jmp     prefix_fetch
+high_pc:
+        je      service         ; ZF still reflects the comparison with F900h
         cmp     si,0f950h
         jb      fetch
         cmp     si,0f961h
@@ -77,23 +95,6 @@ halt_cpu:
         mov     ax,1
         jmp     leave_cpu
 
-fetch:
-        mov     di,offset zl
-prefix_fetch:
-        ; Only the low seven bits count fetches. Recombine bit 7 on read or exit.
-        inc     bp
-        mov     dl,es:[si]
-        inc     si
-        xor     bh,bh
-        mov     bl,dl
-        shl     bx,1
-        jmp     word ptr optable[bx]
-use_ix:
-        mov     di,offset zix
-        jmp     prefix_fetch
-use_iy:
-        mov     di,offset ziy
-        jmp     prefix_fetch
 z80_run_ endp
 
 ; Read/write words as two bytes so FFFFh wraps inside the guest segment.
@@ -116,10 +117,15 @@ fetch16:
         mov     ah,es:[si]
         inc     si
         ret
+; Pop a little-endian word into AX. BX wraps at FFFFh and becomes the new SP.
 pop16:
         mov     bx,zsp
-        add     zsp,2
-        jmp     read16
+        mov     al,es:[bx]
+        inc     bx
+        mov     ah,es:[bx]
+        inc     bx
+        mov     zsp,bx
+        ret
 
 ; Return the guest address of (HL) or consume signed (IX/IY+d) into BX.
 indirect:
