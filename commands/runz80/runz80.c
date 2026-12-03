@@ -61,7 +61,11 @@ static int program_name(char *name, const char *arg)
 /* Preserve the reference core's diagnostic for undefined ED instructions. */
 void unknown_ed(unsigned opcode)
 {
-    fprintf(stderr, "unknown ED opcode: %02X\n", opcode);
+    static const char digits[] = "0123456789ABCDEF";
+    fputs("unknown ED opcode: ", stderr);
+    putc(digits[(opcode >> 4) & 15], stderr);
+    putc(digits[opcode & 15], stderr);
+    putc('\n', stderr);
 }
 
 int main(int argc, char **argv)
@@ -84,7 +88,9 @@ int main(int argc, char **argv)
     }
     error = load_com(name);
     if (error) {
-        printf("%s: %s\n", error, name);
+        fputs(error, stdout);
+        fputs(": ", stdout);
+        puts(name);
         return 1;
     }
     guest_enter();
@@ -109,10 +115,19 @@ int main(int argc, char **argv)
     }
     guest_leave();
     if (error) {
-        if (cpu.pc == BDOS_GATE)
-            printf("%s %u\n", error, (unsigned)cpu.c);
-        else
+        if (cpu.pc == BDOS_GATE) {
+            unsigned n = cpu.c;
+            fputs(error, stdout);
+            putchar(' ');
+            if (n >= 100)
+                putchar('0' + n / 100);
+            if (n >= 10)
+                putchar('0' + n / 10 % 10);
+            putchar('0' + n % 10);
+            putchar('\n');
+        } else {
             puts(error);
+        }
         return 1;
     }
     return 0;

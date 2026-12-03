@@ -15,6 +15,8 @@ runz80.o guest.o cmdtail.o: guest.h
 
 runz80.cmd: $(OBJS)
 	$(CC) -o $@ $(OBJS) $(CPM_LDFLAGS)
+	# Bound the host data, heap and stack independently of the guest TPA.
+	cmdmod -n 2000 -m 2000 $@ 1
 	cmdmod -t EXTRA -n 10000 -m 10000 $@ 2
 
 check: all

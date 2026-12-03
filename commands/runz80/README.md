@@ -9,8 +9,8 @@ with 640 KiB of RAM. The 128 KiB profile reported insufficient memory.
     RUNZ80 [d:]program[.COM] [arguments]
 
 Each process has its own 64 KiB EXTRA group. The guest image starts at 0100h
-and can reach F8FFh (496 records, 62 KiB). The native interpreter, C runtime
-and native stack are outside this group.
+and can reach F8FFh (496 records, 62 KiB). The interpreter code lives in
+CODE. Its native data, Aztec heap and stack share a separate 8 KiB DATA group.
 
 | Source | Responsibility |
 | --- | --- |
