@@ -195,9 +195,9 @@ class Monitor:
         data = self.memory("b800:0", 4000)
         return "\n".join(data[i:i+160:2].decode("cp437").rstrip() for i in range(0, 4000, 160))
 
-    def wait(self, marker, prompt=False):
+    def wait(self, marker, prompt=False, polls=80):
         suffix = "B>" if prompt is True else prompt
-        for _ in range(80):
+        for _ in range(polls):
             screen = self.screen()
             body = screen.splitlines()[:-1]  # exclude status bar
             if marker in screen and (not suffix or "\n".join(body).rstrip().endswith(suffix)):
