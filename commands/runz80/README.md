@@ -18,6 +18,7 @@ and native stack are outside this group.
 | `cmdtail.c` | Counted command tail and default FCBs at 005Ch and 006Ch |
 | `runz80.c` | Filename, binary image loading and guest execution loop |
 | `guest.c` | EXTRA group access, page zero, console and FCB services, DMA ownership |
+| `bdgate.asm` | Native BDOS interrupt call and register return to the C backend |
 
 The CP/M 2.2 BDOS interface covers functions 0–37 and 40. Version returns
 22h. Console and file calls use native BDOS. Disk parameter and allocation

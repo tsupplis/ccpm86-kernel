@@ -18,19 +18,12 @@ void guest_copy(unsigned address, const void *data, unsigned size)
         movblock((unsigned)data, host_ds, address, ram, size);
 }
 
-static void call_segment(unsigned function, unsigned parameter, unsigned segment, union REGS *r)
-{
-    memset(r, 0, sizeof *r);
-    r->x.ds = segment;
-    r->x.es = segment;
-    r->x.cx = function;
-    r->x.dx = parameter;
-    sysint(0xe0, r, r);
-}
+/* bdgate.asm writes only AX, BX and ES in the Aztec register union. */
+extern void bdgate(unsigned function, unsigned parameter, unsigned segment, union REGS *r);
 
 static void native_call(unsigned function, unsigned parameter, union REGS *r)
 {
-    call_segment(function, parameter, ram, r);
+    bdgate(function, parameter, ram, r);
 }
 
 const char *guest_init(guest_cpu_t *state)
@@ -168,7 +161,7 @@ static uint8_t bios_character(unsigned entry, uint8_t character, unsigned device
     packet[2] = 0;
     packet[3] = (uint8_t)device;
     packet[4] = 0;
-    call_segment(50, (unsigned)packet, host_ds, &r);
+    bdgate(50, (unsigned)packet, host_ds, &r);
     return r.h.al;
 }
 

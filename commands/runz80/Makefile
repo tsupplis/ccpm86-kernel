@@ -1,6 +1,6 @@
 CC=aztec43_acc
 CFLAGS=-squeeze -Ospeed -I. -D__CPM__
-OBJS=runz80.o guest.o cmdtail.o zcore.o
+OBJS=runz80.o guest.o cmdtail.o zcore.o bdgate.o
 
 .PHONY: all check check-live clean
 .DELETE_ON_ERROR:
@@ -9,7 +9,7 @@ all: runz80.cmd
 %.o: %.c Makefile
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-zcore.o: zcore.asm Makefile
+%.o: %.asm Makefile
 	$(CC) -squeeze -c -o $@ $<
 runz80.o guest.o cmdtail.o: guest.h
 
