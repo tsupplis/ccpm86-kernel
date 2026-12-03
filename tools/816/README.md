@@ -23,7 +23,11 @@ console while a CP/M-80 guest is active.
 
 The production runs also check that a busy console rejects F1h before a child
 appears. Native CHAIN keeps the caller’s UDA on early refusal and retires it
-on a late allocation failure. On NEC, the BIOS test polls twice, reads one
+on a late allocation failure. An optional-8087 caller chains to an ordinary CMD.
+The test checks its extended UDA across the handoff and a context switch.
+The default PCE configuration exercises the 320-byte software-emulation UDA.
+Add `--npx` with an 8087-capable PCE build to check the 352-byte hardware UDA.
+On NEC, the BIOS test polls twice, reads one
 key without echo and writes through CONOUT. A DOS command checks that AH=25h
 can install and remove E8h/E9h hooks only outside an active guest session.
 

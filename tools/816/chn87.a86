@@ -1,0 +1,25 @@
+; The optional-8087 caller chains to an ordinary copy of this CMD.
+; The child receives an argument and reports successful replacement.
+        cseg
+        org     0
+        mov     dx,offset done
+        cmp     byte ptr .080h,0
+        jne     report
+        mov     dx,offset command
+        mov     cl,26
+        int     0e0h
+        mov     cl,47
+        int     0e0h
+        mov     dx,offset failed
+report: mov     cl,9
+        int     0e0h
+        xor     cx,cx
+        xor     dx,dx
+        int     0e0h
+        dseg
+        org     100h
+command db      'B:CHNEND.CMD CHILD',0
+        rb      128
+done    db      'CHAIN87 CHILD OK',13,10,'$'
+failed  db      'CHAIN87 RETURNED',13,10,'$'
+        end

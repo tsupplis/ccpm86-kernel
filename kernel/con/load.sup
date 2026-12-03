@@ -228,13 +228,20 @@ cont_uda:   mov ax,lod_pd ! mov ldt_pd[si],ax
 
 		; Commit CHAIN only after validation. Until here an error returns
 		; on the caller's own UDA. From here on CLI must terminate it,
-		; including on allocation/read failure. CLI sync owns inituda.
+		; including on allocation/read failure. CLI sync owns chain_uda
+		; until RTM releases the dying PD. Copy the caller's UDA type;
+		; lod_ndp describes the replacement program.
 		push si
 		pushf ! cli
-		mov ax,offset inituda ! mov cl,4 ! shr ax,cl ! add ax,sysdat
-		mov bx,rlr ! mov p_uda[bx],ax
+		mov ax,offset chain_uda ! mov cl,4 ! shr ax,cl
+		mov bx,cs ! add ax,bx
+		mov bx,rlr
+		mov cx,u8087len/2 ! test p_flag[bx],pf_8087 ! jnz chain_copy
+		mov cx,em87len/2 ! test p_sflag[bx],psf_em87 ! jnz chain_copy
+		mov cx,ulen/2
+chain_copy:	mov p_uda[bx],ax
 		push es ! pop ds ! mov es,ax
-		xor si,si ! xor di,di ! mov cx,ulen/2 ! rep movsw
+		xor si,si ! xor di,di ! rep movsw
 		mov ss,ax
 		mov ds,sysdat
 		mov cli_term,true
@@ -1122,4 +1129,9 @@ discard_new_share:
         popf
  dns_done:
         ret
+
+; Resident UDA and kernel stack during CHAIN. A segment boundary lets
+; RTM use the usual UDA offsets for either type of coprocessor save.
+		org	((offset $)+0fh) AND 0fff0h
+chain_uda	rb	u8087len
 

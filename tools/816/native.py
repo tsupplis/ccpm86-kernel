@@ -40,14 +40,19 @@ def prepare(work, application, pcmode):
     fixture(work, "args", (HERE / "args.asm").read_text())
     fixture(work, "count", (HERE / "count.asm").read_text())
     fixture(work, "biosio", (HERE / "biosio.asm").read_text())
-    for name in ("memhold", "chain80", "chnfail", "conowner", "longtail"):
+    for name in ("memhold", "chain80", "chnfail", "conowner", "longtail", "chn87"):
         shutil.copy(HERE / (name + ".a86"), work)
         assemble(work, name)
+    caller = work / "chn87.cmd"
+    shutil.copyfile(caller, work / "chnend.cmd")  # ordinary child, shorter UDA
+    header_and_code = bytearray(caller.read_bytes())
+    header_and_code[0x7f] |= 0x40  # optional 8087 in the caller's CMD header
+    caller.write_bytes(header_and_code)
     (work / "empty.com").touch()
     (work / "large.com").write_bytes(bytes(65536))
     for name in ("a.com", "b.com", "c.com", "fileio.com", "hwspin.com", "empty.com", "large.com",
                  "args.com", "memhold.cmd", "chain80.cmd", "chnfail.cmd", "longtail.cmd",
-                 "count.com", "biosio.com", "conowner.cmd"):
+                 "count.com", "biosio.com", "conowner.cmd", "chn87.cmd", "chnend.cmd"):
         run(work, "cpmcp", "-f", "ccpm86-320", "logical", name, "0:" + name)
     run(work, "cpmcp", "-f", "ccpm86-320", "logical", ROOT / "commands/date/date.cmd", "0:c.cmd")
     if application:
@@ -187,8 +192,53 @@ def launcher(m, cpu, pcmode):
         m.wait("C RESUMED", prompt="A>")
 
 
-def test(m, cpu, application, pcmode):
+def check_chain_uda(m, pcmode, npx):
+    # Inspect the suspended VM on each side of the production CHAIN handoff.
+    # Both extended UDA formats end with padding untouched by the dispatcher.
+    def word(seg, off):
+        return int.from_bytes(m.memory(f"{seg:x}:{off:x}", 2, advance=False), "little")
+
+    def symbol(module, name):
+        symbols = (ROOT / f"kernel/con/{module}.sym").read_text()
+        return int(re.search(rf"\b([0-9A-F]{{4}}) {name}\b", symbols).group(1), 16)
+
+    sup = word(0, 0xe0 * 4 + 2)
+    sd = word(sup, 6)
+    rtm = word(sd, 0x0a)
+    module = "sup" if pcmode else "supnat"
+    m.command("b:chn87")
+    m.send(f"gb {sup:x}:{symbol(module, 'CLOADENT'):x}")
+    pd = word(sd, 0x68)
+    old = word(sd, pd + 0x10)
+    if npx:
+        assert word(sd, pd + 6) & 0x8000, "hardware 8087 path was not selected"
+        size = 352
+    else:
+        assert word(sd, pd + 0x26) & 2, "8087 emulator path was not selected"
+        size = 320
+    m.send(f"e {old:x}:{size-2:x} 5a a5")
+    m.send(f"gb {sup:x}:{symbol(module, 'GCIFO'):x}")
+    new = word(sd, pd + 0x10)
+    assert word(sd, 0x68) == pd and new != old, "did not observe the caller's CHAIN handoff"
+    start = sd * 16 + symbol(module, "INITTOS")
+    end = sd * 16 + symbol(module, "DSPTCHTOS")
+    assert new * 16 + size <= start or new * 16 >= end, "CHAIN UDA overlaps dispatcher stack"
+    assert word(new, size - 2) == 0xa55a, "caller extension lost during CHAIN"
+    # RTM reaches DCONT1 after saving the outgoing process's context.
+    saved = symbol("rtm", "DCONT1")
+    for _ in range(64):
+        m.send(f"gb {rtm:x}:{saved:x}")
+        if word(sd, 0x68) == pd:
+            break
+    else:
+        raise AssertionError("CHAIN caller did not switch out on its resident UDA")
+    assert word(sd, pd + 0x10) == new and word(new, size - 2) == 0xa55a
+    m.wait("CHAIN87 CHILD OK", prompt="A>")
+
+
+def test(m, cpu, application, pcmode, npx):
     banners(m, cpu, pcmode)
+    check_chain_uda(m, pcmode, npx)
     m.send("key +Ctrl +Alt 2 -Alt -Ctrl")
     m.wait("A>", prompt="A>")
     m.send("key +Ctrl +Alt 1 -Alt -Ctrl")
@@ -291,6 +341,7 @@ def main():
     parser.add_argument("--cpu", choices=("v20", "v30", "8088"), default="v20")
     parser.add_argument("--vtl2", type=Path)
     parser.add_argument("--pcmode", action="store_true", help="check the PC-MODE banners and DOS COM loader")
+    parser.add_argument("--npx", action="store_true", help="exercise the hardware UDA with a PCE 8087")
     parser.add_argument("--hardware-media", action="store_true",
                         help="save fresh A: and B: images under local/816-hardware/production after a NEC run")
     args = parser.parse_args()
@@ -304,13 +355,16 @@ def main():
         if args.hardware_media:
             shutil.copyfile(work / "ccpmtools.img", work / "816tests.img")
         write_config(work, args.cpu)
+        if args.npx:
+            with (work / "test.cfg").open("a") as cfg:
+                cfg.write('\nnpx { model = "8087" }\n')
         with subprocess.Popen([args.pce, "-c", "test.cfg", "-t", "null", "-g", "vga"],
                               cwd=work, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, text=True,
                               env=dict(os.environ, SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="dummy")) as proc:
             try:
                 m = Monitor(proc, work)
-                test(m, args.cpu, args.vtl2, args.pcmode)
+                test(m, args.cpu, args.vtl2, args.pcmode, args.npx)
             finally:
                 proc.kill()
         if args.hardware_media:
