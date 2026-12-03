@@ -32,8 +32,9 @@ reads return FFh and port writes are ignored.
 
 ## Tests
 
-With the project media built, `make -C commands/runz80 check-live` boots one
-disposable Native TMP image in PCE. Override `PCE` for a headless binary.
+With the CCP/M-86 reference media built, `make -C commands/runz80 check-live` boots one
+disposable Native TMP image in PCE. From a port, keep the CCP/M-86 checkout
+alongside it or set `CCPM86_ROOT` to its path. Override `PCE` for a headless binary.
 The runner and RUNZ80-specific guest fixtures are in `tests/`. They check
 instructions, loader limits, arguments, sequential copying, wildcard search
 and random file access, plus edited console input and raw BIOS I/O.

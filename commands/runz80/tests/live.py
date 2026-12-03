@@ -10,7 +10,13 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 COMMAND = HERE.parent
 ROOT = COMMAND.parents[1]
-sys.path.insert(0, str(ROOT / "tools/816"))
+# All ports use the same CCP/M Native TMP test image and monitor.
+REFERENCE = Path(os.environ.get("CCPM86_ROOT", ROOT))
+if "CCPM86_ROOT" not in os.environ and not (REFERENCE / "tools/816/native.py").is_file():
+    REFERENCE = ROOT.parent / "ccpm86-kernel"
+if not (REFERENCE / "tools/816/native.py").is_file():
+    raise SystemExit("Set CCPM86_ROOT to the CCP/M-86 checkout for the Native TMP test")
+sys.path.insert(0, str(REFERENCE / "tools/816"))
 from check import MEDIA, Monitor, run, write_config
 from native import fixture
 
@@ -18,7 +24,7 @@ from native import fixture
 def exercise(work, pce, prelim, assembler):
     shutil.copy(MEDIA / "ccpmnative.img", work / "ccpm86.img")
     shutil.copy(MEDIA / "diskdefs", work)
-    twist = ROOT / "tools/cpm86twist.py"
+    twist = REFERENCE / "tools/cpm86twist.py"
     run(work, sys.executable, twist, "untwist", MEDIA / "ccpmtools.img", "logical")
     # Keep the shipped command in its directory entry. Reclaim space on
     # this disposable copy for the two 62 KiB loader-limit fixtures.
@@ -35,11 +41,11 @@ def exercise(work, pce, prelim, assembler):
     fixture(work, "page", (HERE / "page.asm").read_text())
     fixture(work, "search", (HERE / "search.asm").read_text())
     fixture(work, "random", (HERE / "random.asm").read_text())
-    fixture(work, "args", (ROOT / "tools/816/args.asm").read_text())
-    fixture(work, "fileio", (ROOT / "tools/816/fileio.asm").read_text())
+    fixture(work, "args", (REFERENCE / "tools/816/args.asm").read_text())
+    fixture(work, "fileio", (REFERENCE / "tools/816/fileio.asm").read_text())
     fixture(work, "biosdisk", (HERE / "biosdisk.asm").read_text())
     fixture(work, "bdos", (HERE / "bdos.asm").read_text())
-    fixture(work, "biosio", (ROOT / "tools/816/biosio.asm").read_text())
+    fixture(work, "biosio", (REFERENCE / "tools/816/biosio.asm").read_text())
     expected = bytes(range(128))
     (work / "before.dat").write_bytes(expected)
     (work / "input.dat").write_bytes(expected)
