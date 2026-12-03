@@ -435,6 +435,14 @@ restart:
         mov     al,dl
         and     ax,38h
         jmp     call_ax
+ret_z:
+        test    zf8,40h
+        jnz     ret_guest
+        jmp     boundary
+ret_nc:
+        test    zf8,1
+        jz      ret_guest
+        jmp     boundary
 ret_cond:
         call    condition
         jz      jp_skip
@@ -1015,8 +1023,50 @@ digits_save:
         call    logic_flags
         jmp     address_plus_one
 
-; Each block iteration returns to the decoder. A write to the instruction
-; itself therefore takes effect on the next fetch, including during LDIR.
+; Copy BC-1 bytes together when intermediate repeats cannot enter a service
+; gate or overwrite either byte of the ED instruction. Let the ordinary last
+; iteration compute flags from the byte actually copied, even with overlap.
+block_repeat:
+        ifndef  SINGLE          ; single-step returns after each Z80 iteration
+        mov     cx,word ptr zc
+        dec     cx
+        jcxz    block_move
+        mov     bx,si
+        sub     bx,2            ; PC on each repeat (DD/FD is not repeated)
+        cmp     bx,0f900h
+        jae     block_move
+        mov     di,word ptr ze
+        sub     bx,di
+        test    dl,8
+        jnz     repeat_back
+        inc     bx              ; forward distance from DE to the second byte
+        cmp     bx,cx
+        jbe     block_move
+        cld
+        jmp     repeat_copy
+repeat_back:
+        neg     bx              ; backward distance from DE to the first byte
+        cmp     bx,cx
+        jbe     block_move
+        std
+repeat_copy:
+        add     bp,cx           ; two opcode fetches for every skipped repeat
+        add     bp,cx
+        mov     zwz,si
+        dec     zwz             ; WZ after the penultimate iteration
+        push    si
+        mov     si,word ptr zl
+        push    ds
+        push    es
+        pop     ds              ; both ends of MOVSB are in guest memory
+        rep     movsb
+        cld
+        pop     ds
+        mov     word ptr zl,si
+        mov     word ptr ze,di
+        mov     word ptr zc,1
+        pop     si
+        endif
 block_move:
         mov     bx,word ptr zl
         mov     al,es:[bx]
@@ -1173,9 +1223,9 @@ optable equ this word
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; BC-BF
         dw      ret_cond,pop_bc,jp_cond,jp_abs    ; C0-C3
         dw      call_cond,push_bc,alu_imm,restart    ; C4-C7
-        dw      ret_cond,ret_guest,jp_cond,cb_prefix    ; C8-CB
+        dw      ret_z,ret_guest,jp_cond,cb_prefix    ; C8-CB
         dw      call_cond,call_abs,alu_imm,restart    ; CC-CF
-        dw      ret_cond,pop_de,jp_cond,output_imm    ; D0-D3
+        dw      ret_nc,pop_de,jp_cond,output_imm    ; D0-D3
         dw      call_cond,push_de,alu_imm,restart    ; D4-D7
         dw      ret_cond,exchange_bank,jp_cond,input_imm    ; D8-DB
         dw      call_cond,use_ix,alu_imm,restart    ; DC-DF
@@ -1213,8 +1263,8 @@ blocktab equ this word
         dw      ed_unknown,ed_unknown,ed_unknown,ed_unknown    ; A4-A7
         dw      block_move,block_compare,block_io,block_io    ; A8-AB
         dw      ed_unknown,ed_unknown,ed_unknown,ed_unknown    ; AC-AF
-        dw      block_move,block_compare,block_io,block_io    ; B0-B3
+        dw      block_repeat,block_compare,block_io,block_io    ; B0-B3
         dw      ed_unknown,ed_unknown,ed_unknown,ed_unknown    ; B4-B7
-        dw      block_move,block_compare,block_io,block_io    ; B8-BB
+        dw      block_repeat,block_compare,block_io,block_io    ; B8-BB
 codeseg ends
         end

@@ -21,11 +21,6 @@ void guest_copy(unsigned address, const void *data, unsigned size)
 /* bdgate.asm writes only AX, BX and ES in the Aztec register union. */
 extern void bdgate(unsigned function, unsigned parameter, unsigned segment, union REGS *r);
 
-static void native_call(unsigned function, unsigned parameter, union REGS *r)
-{
-    bdgate(function, parameter, ram, r);
-}
-
 const char *guest_init(guest_cpu_t *state)
 {
     struct SREGS segments;
@@ -71,24 +66,24 @@ void guest_enter(void)
 {
     union REGS r;
     unsigned drive;
-    native_call(12, 0, &r);
+    bdgate(12, 0, ram, &r);
     host_version = r.x.ax & 0xfdffU; /* mask the native network flag */
-    native_call(25, 0, &r);
+    bdgate(25, 0, ram, &r);
     drive = r.h.al;
-    native_call(32, 0xff, &r);
+    bdgate(32, 0xff, ram, &r);
     pokeb(4, ram, (r.h.al << 4) | drive);
-    native_call(52, 0, &r);
+    bdgate(52, 0, ram, &r);
     saved_base = r.x.es;
     saved_offset = r.x.bx;
-    native_call(51, ram, &r);
-    native_call(26, 0x80, &r);
+    bdgate(51, ram, ram, &r);
+    bdgate(26, 0x80, ram, &r);
 }
 
 void guest_leave(void)
 {
     union REGS r;
-    native_call(51, saved_base, &r);
-    native_call(26, saved_offset, &r);
+    bdgate(51, saved_base, ram, &r);
+    bdgate(26, saved_offset, ram, &r);
 }
 
 /* Far pointers returned by native BDOS cannot be used by a Z80 program.
@@ -98,7 +93,7 @@ static unsigned disk_table(unsigned function)
     union REGS r;
     unsigned src, seg, bytes, spt, shift;
 
-    native_call(31, 0, &r);
+    bdgate(31, 0, ram, &r);
     src = r.x.bx;
     seg = r.x.es;
     if (src > 0xffffU - 14 || !seg)
@@ -123,7 +118,7 @@ static unsigned disk_table(unsigned function)
     bytes = ((unsigned)peekw(src + 5, seg) >> 3) + 1;
     if (bytes > ALV_LIMIT)
         return 0;
-    native_call(27, 0, &r);
+    bdgate(27, 0, ram, &r);
     if (!r.x.es || r.x.bx == 0xffffU || r.x.bx > 0x10000UL - bytes)
         return 0;
     movblock(r.x.bx, r.x.es, GUEST_ALV, ram, bytes);
@@ -140,9 +135,9 @@ static int status_device(unsigned *device)
         return 1;               /* CP/M-86 has a single logical LIST device */
     if (host_version != 0x1431)
         return 0;
-    native_call(164, 0, &r);
+    bdgate(164, 0, ram, &r);
     *device = r.x.bx;
-    native_call(154, 0, &r);
+    bdgate(154, 0, ram, &r);
     sysdat = r.x.es;
     if (!sysdat || *device >= (unsigned char)peekb(0x84, sysdat))
         return 0;
@@ -182,7 +177,7 @@ void guest_bios(guest_cpu_t *state, unsigned entry)
         return;
     case 5: case 6: case 7:     /* LIST, PUNCH, READER */
         /* CP/M BIOS 5/6/7 map to BDOS 5/4/3 respectively. */
-        native_call(10 - entry, state->c, &r);
+        bdgate(10 - entry, state->c, ram, &r);
         state->a = r.h.al;
         return;
     case 9: case 16:            /* SELDSK and SECTRAN: null pointer */
@@ -263,7 +258,7 @@ int guest_call(guest_cpu_t *state)
     default:
         return 0;
     }
-    native_call(state->c, de, &r);
+    bdgate(state->c, de, ram, &r);
     result = r.x.bx;
     if (state->c == 11 && r.h.al)
         result = 0xff;
