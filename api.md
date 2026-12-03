@@ -455,7 +455,7 @@ The compatibility target is CP/M 2.2 on the 8080. CP/M 3-specific services are d
 | --- | --- |
 | Launch | Native CLI and CHAIN accept an explicit `.COM`. SETDEF v4 bit 2 enables bare-name lookup after CMD and optional SUB on each drive. |
 | Native CHAIN failure | A CPU or image validation error returns to the caller on its original UDA. Once the loader releases the caller’s memory, a later allocation or read failure terminates the caller and releases the partial load. |
-| Capability (kernel internal) | `SYSDAT:009Eh` (`guest_cpu`) is a project assignment of an existing reserved byte. Reusing it preserves all following offsets. SUP probes the CPU once before XIOS initialization in both builds. Zero means unavailable, one means NEC V20/V30 emulation available. The loader checks it before allocation. XIOS and TMP/PCTMP read it for their banners. Applications use F1h and its return code. |
+| Capability (kernel internal) | `SYSDAT:009Ah` (`guest_cpu`) is a project assignment of an existing reserved byte. Reusing it preserves all following offsets. SUP probes the CPU once before XIOS initialization in both builds. Zero means unavailable, one means NEC V20/V30 emulation available. The loader checks it before allocation. XIOS and TMP/PCTMP read it for their banners. Applications use F1h and its return code. |
 | CPU and memory | NEC V20/V30, 8080 instruction set. Each process owns a 64 KiB segment and a separate 512-byte native interrupt stack. The loader accepts 1–496 records at 0100h through F8FFh. |
 | Page zero | Warm boot at 0000h, BDOS at 0005h, default FCBs at 005Ch and 006Ch, counted uppercase command tail and initial DMA at 0080h. |
 | BDOS | CALL 5 with C=function and DE=parameter. Functions 0–37 and 40 use CCP/M services or guest-side adaptations. Version reports 22h. DPB and allocation-vector queries return near pointers to copies inside the guest. |
@@ -463,7 +463,7 @@ The compatibility target is CP/M 2.2 on the 8080. CP/M 3-specific services are d
 | BIOS devices | LIST uses the assigned CCP/M list device. LISTST samples readiness without attaching and returns zero for an unavailable printer or one owned by another process. READER and PUNCH have no working auxiliary backend. BDOS 7/8 store the guest’s IOBYTE at 0003h without redirecting devices. |
 | BIOS disk | Warm and cold boot terminate the guest. File access uses BDOS. BIOS disk selection returns zero and sector reads/writes return failure. |
 | Scheduling | Timer interrupts can preempt an interrupt-enabled guest. Each guest owns its files, DMA and console through its CCP/M process. Normal exit, warm boot and external ABORT release ownership. |
-| Private vectors | SUP owns E8h/E9h from the first guest’s entry through the last guest’s exit and restores both previous vectors on exit. PCTMP consults SUP’s internal guest count (word at `SYSDAT:009Ch`) for DOS AH=25h. |
+| Private vectors | SUP owns E8h/E9h from the first guest’s entry through the last guest’s exit and restores both previous vectors on exit. PCTMP consults SUP’s internal guest count (word at `SYSDAT:0098h`) for DOS AH=25h. |
 
 During this interval, co-running native software must preserve E8h/E9h,
 including on direct writes to the real-mode interrupt table. It must also

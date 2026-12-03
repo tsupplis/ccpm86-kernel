@@ -149,9 +149,9 @@ err_intercept	dw	0,0		; BDOS does a callf here
 					; to print error msgs,
 					; if second word is <> 0
 slr		dw	offset mem_spb	; Sync List Root
-		dw	0,0		; RESERVED
-guest_count	dw	0		; 009Ch: active 8080 guests (SUP owns writes)
-guest_cpu        db      0               ; 009Eh: native 8080 COM loader available
+guest_count	dw	0		; 0098h: active 8080 guests (SUP owns writes)
+guest_cpu        db      0               ; 009Ah: native 8080 COM loader available
+		db	0,0,0,0		; 009Bh-009Eh: reserved
 
 xpcns           db      0               ; # physical consoles            
 iofs87          rw      1               ; address of NDP interrupt

@@ -71,7 +71,7 @@ s_ccpmseg  equ	word ptr 40H	;begin CCPM segment
 s_sysdisk  equ  byte ptr 04bh	;system disk
 s_ncns	   equ	byte ptr 47H    ;sys. consoles
 s_version  equ	word ptr 78h	;ofst ver. str in SUP
-s_guest80  equ  byte ptr 09eh   ; native 8080 COM capability
+s_guest80  equ  byte ptr 09ah   ; native 8080 COM capability
 
 
 ;	Some RSP format equates
