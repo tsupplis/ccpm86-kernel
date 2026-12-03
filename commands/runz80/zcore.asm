@@ -471,18 +471,18 @@ djnz_guest:
         dec     zb
         jz      jr_skip
 jr_take:
-        call    relative_jump
-        mov     zwz,si
-        jmp     boundary
-jr_abs:
-        call    relative_jump
-        jmp     boundary
-relative_jump:
         mov     al,es:[si]
         inc     si
         cbw
         add     si,ax
-        ret
+        mov     zwz,si
+        jmp     boundary
+jr_abs:
+        mov     al,es:[si]
+        inc     si
+        cbw
+        add     si,ax
+        jmp     boundary
 push_bc:
         mov     ax,word ptr zc
         jmp     push_word
