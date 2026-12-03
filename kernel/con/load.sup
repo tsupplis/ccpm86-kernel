@@ -91,6 +91,41 @@ ld_cf:	mov cx,fcblen/2 ! mov di,offset lod_fcb
 	pop ds ! pop es
 
 
+if guest816
+        ; A raw image has no command header. Supply an allocation-only CODE
+        ; group and reuse the normal MXLoad allocation, rollback and UDA paths.
+        mov cs:word ptr guest_records,0
+        mov bx,lod_pd
+        or bx,bx ! jz read_native_header
+        test p_sflag[bx],psf_com80 ! jz read_native_header
+        cmp guest_cpu,0 ! jne guest_measure
+        mov cx,e_neednec ! jmp guest_load_error
+guest_measure:
+        mov dx,offset lod_fcb ! mov cx,35 ! call osif
+        cmp bx,0ffffh ! jne guest_size
+        mov cx,e_bad_read ! jmp guest_load_error
+guest_size:
+        mov si,offset lod_fcb
+        mov ax,fcb_r0[si]
+        cmp byte ptr fcb_r0+2[si],0 ! jne guest_bad_size
+        or ax,ax ! jz guest_bad_size
+        cmp ax,(guest_top-0100h)/128 ! jbe guest_header
+guest_bad_size:
+        mov cx,e_badcom
+guest_load_error:
+        mov bx,0ffffh ! jmp lod_exit
+guest_header:
+        mov cs:word ptr guest_records,ax
+        push es ! push ds ! pop es
+        mov di,offset lod_dma ! xor ax,ax ! mov cx,64 ! rep stosw
+        pop es
+        mov bx,offset lod_dma
+        mov ch_form[bx],1
+        mov ch_min[bx],01020h        ; 64 KiB TPA and separate 512-byte native stack
+        mov ch_max[bx],01020h
+        jmp header_check
+read_native_header:
+endif
 		; Read the Header
 
 	mov bx,offset lod_fcb
@@ -388,6 +423,23 @@ adj_start:  mov ax,ldt_min[bx] ! add ldt_start[si],ax
 	    dec lod_nrels
 lsl_nxt:add bx,ldtlen ! loop lsl_mre
 
+if guest816
+        cmp cs:word ptr guest_records,0 ! je fill_cmd
+        mov si,offset ldtab+ldtlen   ; entry after UDA/load stack
+        mov cx,ldt_start[si]
+        push es ! mov es,cx ! xor di,di ! xor ax,ax
+        push cx ! mov cx,8000h ! rep stosw ! pop cx ! pop es
+        mov dx,0100h ! mov bx,cs:word ptr guest_records
+        call drd
+        jcxz guest_loaded
+        cmp cx,e_abort ! je guest_read_failed
+        mov cx,e_bad_read
+guest_read_failed:
+        jmp ld_out
+guest_loaded:
+        jmp init_base
+fill_cmd:
+endif
 		; fill memory from file
 
 	mov si,offset ldtab
@@ -654,6 +706,12 @@ noes:	mov u_stack_sp,(offset ls_sp)
 	    mov dx,0100h
 n80m:
 	mov ds,u_initss
+if guest816
+        cmp cs:word ptr guest_records,0 ! je stack_native
+        mov u_initcs,cs
+        mov dx,offset guest_start
+stack_native:
+endif
 	mov ls_offset,dx		;set up initial stack
 	mov ls_flags,0200h		;for a RETF from user
 	mov ls_roffset,offset user_retf	;process, see SUPIF.SUP

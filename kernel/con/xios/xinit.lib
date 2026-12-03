@@ -784,7 +784,19 @@ intsetuploop:
 
 signon:
                         mov     si,offset banner
-                        call    printmsg                         ; name, copyright, etc.
+                        call    printmsg                         ; separator line
+                        cmp     guestcap,0
+                        je      titlechosen
+                        mov     si,offset title816
+titlechosen:            call    printmsg
+                        mov     si,offset bannerinfo
+                        call    printmsg                         ; copyright and hardware heading
+                        cmp     guestcap,0
+                        je      signonloop
+                        push    si
+                        mov     si,offset cpu816
+                        call    printmsg
+                        pop     si                               ; equipment table
 signonloop:
                         cmp     word ptr [si],0                  ; if next equip ptr = 0
                         jz      signondone                       ;   then we're done
@@ -867,7 +879,12 @@ initvideomode           rb      1                                ; which crt to 
                         db      0                                ; pad
 
 banner                  db      '---------------------------------------------------',cr,lf
+                        db      0
                         db      'Concurrent CP/M for the IBM PC and PC XT    10/2026',cr,lf
+                        db      0
+title816                db      'Concurrent CP/M-816 for the IBM PC and PC XT 10/2026',cr,lf,0
+cpu816                  db      cr,lf,'                8080 Emulation : V20/V30',0
+bannerinfo              equ     $
                         db      'Serial No. 0000-0000-000000     All Rights Reserved',cr,lf
                         db      'Copyright (C) 1982,83,84      Digital Research Inc.',cr,lf
                         db      '---------------------------------------------------',cr,lf,lf

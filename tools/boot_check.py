@@ -256,8 +256,8 @@ def check_shell(type_command, hmp, wait_for):
     wait_for(prompt)
     for tail, expected in (
             ('zzqx987', 'Command not found. Use ? for help'),
-            ('toolongname', 'Invalid command name'),
-            ('dir.toolong', 'Invalid command extension'),
+            ('toolongname', 'Invalid name (max 8 characters)'),
+            ('dir.toolong', 'Invalid extension (max 3 characters)'),
             ('z:dir', 'Invalid drive (use A: through P:)'),
             ('c:dir', 'Drive unavailable: C:'),
             ('c:', 'Drive unavailable: C:'),
@@ -309,10 +309,9 @@ end
         run('python3', str(MEDIA.parent / 'tools/cpm86twist.py'),
             'untwist', str(original), str(logical))
         # Additional SUB fixtures use space only in these disposable copies.
-        run('cpmrm', '-f', 'ccpm86-320', str(logical),
-            '0:ED.CMD' if letter == 'A' else '0:ASM86.CMD')
-        if letter == 'A':
-            run('cpmrm', '-f', 'ccpm86-320', str(logical), '0:CONFIG.CMD')
+        unused = ('ED.CMD', 'SET.CMD', 'SHOW.CMD') if letter == 'A' else ('FM.CMD',)
+        for name in unused:
+            run('cpmrm', '-f', 'ccpm86-320', str(logical), '0:' + name)
         probe = str(Path(temporary) / ('probe' + letter.lower() + '.cmd'))
         for name in ('SDPTEST', 'SYSFALL') + (('SDONLY',) if letter == 'B' else ()):
             run('cpmcp', '-f', 'ccpm86-320', str(logical), probe, '0:' + name + '.CMD')
@@ -446,7 +445,7 @@ def check_subsearch(type_command, wait_for, shortcut):
         text, _ = wait_for(lambda t: search_display_matches(t, expected) and prompt(t))
         assert 'WRONG' not in text, text
         return text
-    command('a:setdef b:,a:', ('order', 'CMD'))
+    command('a:setdef b:,a:', ('order', 'CMD,DOS'))
     command('onlysub', 'Command not found. Use ? for help')
     command('b:onlysub.sub first second', 'SCRIPT B FIRST SECOND')
     command('a:setdef [order=(cmd,sub)]', ('order', 'CMD,SUB'))
@@ -457,7 +456,7 @@ def check_subsearch(type_command, wait_for, shortcut):
     command('badcmd', 'Invalid or empty CMD file')
     command('a:early.cmd', 'PATH A DEFAULT A')
     command('b:onlysub.cmd', 'Command not found. Use ? for help')
-    command('onlysub.txt', 'Invalid command extension')
+    command('onlysub.txt', 'Unsupported file type')
     command('nest', 'NEST END')
     command('include', 'INCLUDE END')
     command('a:setdef b:', ('order', 'CMD,SUB'))
@@ -475,7 +474,7 @@ def check_subsearch(type_command, wait_for, shortcut):
     command('onlysub ' + 'x' * 113, 'Command tail too long for SUBMIT')
     command('onlysub ' + 'x' * 119, 'Command tail too long for SUBMIT')
     shortcut('ctrl-alt-2', 1)
-    command('a:setdef', ('order', 'CMD'))
+    command('a:setdef', ('order', 'CMD,DOS'))
     command('a:setdef b:,a: [order=(cmd,sub)]', ('order', 'CMD,SUB'))
     command('onlysub isolated', 'SCRIPT B ISOLATED')
     command('a:setdef [order=(cmd)]', ('order', 'CMD'))
@@ -517,7 +516,10 @@ def check(image, second):
                                check=True, stdout=log, stderr=log)
                 subprocess.run(['python3', str(twist), 'untwist',
                                 str(image), str(logical)], check=True)
+                subprocess.run(['cpmrm', '-f', 'ccpm86-320', str(logical),
+                                '0:asm86.cmd', '0:genccpm.cmd'], cwd=MEDIA, check=True)
                 subprocess.run(['cpmcp', '-f', 'ccpm86-320', str(logical),
+                                str(MEDIA.parent / 'commands/date/date.cmd'),
                                 str(MEDIA.parent / 'kernel/sysgen/ccpm.sys'),
                                 str(MEDIA / 'startup.0'),
                                 str(window / 'livetest.cmd'), '0:'],
@@ -614,8 +616,8 @@ def check(image, second):
                         assert 'SDIR' in text, text
                     print(f'{image.name}: SDIR empty tail, wildcard and options passed')
                     type_command('cls\n')
-                    text, _ = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M) and 'Copyright' not in t and 'Terminal' in t)
-                    assert 'Terminal' in text, text
+                    text, _ = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M) and 'Copyright' not in t and 'PCTmp0' in t)
+                    assert 'PCTmp0' in text, text
                     type_command('sysdisk\n')
                     wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
                     type_command('sysdisk b:\n')
@@ -634,12 +636,12 @@ def check(image, second):
                     type_command('cls\n')
                     type_command('sysdisk\n')
                     text, _ = wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
-                    assert 'Terminal' in text, text
+                    assert 'PCTmp1' in text, text
                     shortcut('ctrl-alt-1', 0)
                     print(f'{image.name}: TMP built-in CLS and SYSDISK query, set and invalid syntax passed')
 
                     for topic, expected in (('sysdisk examples', 'System disk is M:'),
-                                            ('wmenu', 'Ctrl-Alt-2')):
+                                            ('wmenu', 'Ctrl-Alt-1..4')):
                         type_command('help ' + topic + ' [nopage]\n')
                         wait_for(lambda t: 'HELP>' in t and expected in t)
                         type_command('\n')
@@ -681,14 +683,14 @@ def check(image, second):
                     wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
                     type_command('window view\n')
                     wait_for(lambda t: 'FGColor' in t and 'BGColor' in t
-                             and re.search(r'^\s*0\s+1\s+1\s+24\s+80\s', t, re.M)
-                             and re.search(r'^\s*3\s+1\s+1\s+24\s+80\s', t, re.M)
+                             and re.search(r'^\s*0\s+0*1\s+0*1\s+24\s+80\s', t, re.M)
+                             and re.search(r'^\s*3\s+0*1\s+0*1\s+24\s+80\s', t, re.M)
                              and re.search(r'^A>\s*$', t, re.M))
                     type_command('window ch n=1 prow=9,pcol=2,nrows=24,ncols=65\n')
                     wait_for(lambda t: re.search(r'^A>\s*$', t, re.M)
                              and 'ncols=65' in t)
                     type_command('window view\n')
-                    wait_for(lambda t: re.search(r'^\s*1\s+9\s+2\s+16\s+65\s', t, re.M)
+                    wait_for(lambda t: re.search(r'^\s*1\s+0*9\s+0*2\s+16\s+65\s', t, re.M)
                              and re.search(r'^A>\s*$', t, re.M))
                     type_command('window ch n=1 pr=1,pc=1,nr=24,nc=80\n')
                     wait_for(lambda t: re.search(r'^A>\s*$', t, re.M)
@@ -710,16 +712,35 @@ def check(image, second):
                     process.wait()
 
 
-if __name__ == '__main__':
-    system = (MEDIA.parent / 'kernel/sysgen/ccpm.sys').read_bytes()
+def check_system_tables(path):
+    system = path.read_bytes()
     code_size = int.from_bytes(system[1:3], 'little') * 16
     data_size = int.from_bytes(system[10:12], 'little') * 16
-    assert data_size <= 65536, 'CCPM.SYS data/RSP area exceeds 64K'
+    data_base = int.from_bytes(system[12:14], 'little')
     data = system[128 + code_size:128 + code_size + data_size]
+    assert len(data) == data_size and len(data) >= 0x58, f'{path}: truncated system data'
+
+    # GENCCPM appends separately segmented RSPs after the near-addressed
+    # tables. RSP headers link backwards in allocation order (genc3.c).
+    limit = data_size
+    segment = int.from_bytes(data[0x42:0x44], 'little')
+    assert segment, f'{path}: missing resident processes'
+    while segment:
+        start = (segment - data_base) * 16
+        assert 0 < start and start + 16 <= limit, f'{path}: invalid RSP segment {segment:04X}'
+        limit = start
+        segment = int.from_bytes(data[start:start + 2], 'little')
+    assert limit <= 65536, f'{path}: SYSDAT tables exceed one segment'
     flags = int.from_bytes(data[0x56:0x58], 'little')
     count = data[0x4a]
+    assert count and flags + count * 3 <= limit, f'{path}: RTM flag table out of bounds'
     assert data[flags:flags + count * 3] == b'\xff' * (count * 3), \
-        'GENCCPM generated an invalid RTM flag table'
+        f'{path}: invalid initial RTM flags'
+
+
+if __name__ == '__main__':
+    for name in ('ccpm.sys', 'ccpm-native.sys'):
+        check_system_tables(MEDIA.parent / 'kernel/sysgen' / name)
     check(MEDIA / 'ccpm86.img', MEDIA / 'ccpmext.img')
     check(MEDIA / 'ccpmtools.img', MEDIA / 'ccpm86.img')
     check(MEDIA / 'ccpmmaint.img', MEDIA / 'ccpm86.img')

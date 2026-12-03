@@ -1516,6 +1516,16 @@
     In the last example, the new filename already  exists.  The  user
     overrides the error by entering a Y at the prompt.
 
+///1RUN80
+    Syntax:
+
+    RUN80 [d:]name[.COM] [arguments]
+
+    Explanation:
+
+    Run an 8080 CP/M 2.2 program on a NEC V20 or V30.
+    In native TMP, you can also type NAME.COM directly.
+
 ///1SDIR
     Syntax:
 
@@ -1803,11 +1813,14 @@
     SETDEF [ORDER=(CMD,SUB)]
     SETDEF [ORDER=(CMD,DOS)]
     SETDEF [ORDER=(CMD,SUB,DOS)]
+    SETDEF [ORDER=(CMD,COM)]
+    SETDEF [ORDER=(CMD,SUB,COM)]
     SETDEF drive-list [ORDER=(CMD,SUB,DOS)]
 
     Display or change command search settings for this console. With no
     arguments, SETDEF displays the drive list and file order. Defaults
-    are * (current drive) and CMD,DOS. Sys Disk is shown last in the
+    are * (current drive), CMD in native TMP, and CMD,DOS in PC-MODE.
+    Sys Disk is shown last in the
     drive list as a fixed role. Path and order are independent:
     changing either preserves the other. Invalid input changes neither.
 
@@ -1819,23 +1832,25 @@
     SETDEF [ORDER=(CMD,SUB)]        Enable automatic SUB scripts.
     SETDEF * [ORDER=(CMD,DOS)]      Restore both defaults.
 
-    Four orders are accepted:
+    Search orders:
     CMD                 CMD only; no automatic SUB or DOS lookup.
     CMD,SUB             CMD then SUB; no automatic DOS lookup.
     CMD,DOS             CMD then COM, EXE, BAT (default).
     CMD,SUB,DOS         CMD then SUB, COM, EXE, BAT.
 
-    DOS is a fixed group: COM then EXE then BAT. Native TMP ignores DOS
-    and uses only CMD/SUB. The syntax and stored settings are the same
-    in native TMP and PC-MODE. Native TMP cannot run DOS programs.
-    SUB alone, SUB,CMD and individual COM/EXE/BAT entries are rejected.
+    CMD,COM             Native TMP: CMD then CP/M-80 COM.
+    CMD,SUB,COM         Native TMP: CMD, SUB, then CP/M-80 COM.
+
+    DOS is a PC-MODE group: COM then EXE then BAT. Native TMP ignores
+    DOS. On a NEC V20/V30, native TMP runs 8080 programs by explicit
+    .COM name even when automatic COM lookup is off.
 
     Try the selected types on each drive before moving to the next.
     A SUB or COM on an earlier drive can precede a CMD on a later drive.
     An explicit extension bypasses ORDER: .SUB selects a script even
     when automatic SUB lookup is disabled; in PC-MODE an explicit .COM,
     .EXE or .BAT works even when automatic DOS lookup is disabled.
-    Native TMP accepts only .CMD and .SUB. An existing invalid CMD
+    An existing invalid CMD
     reports its load error without trying another type or drive.
     BAT uses PC-MODE's existing BATCH route and needs its interpreter;
     enabling DOS does not install a BAT interpreter.

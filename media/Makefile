@@ -18,7 +18,11 @@ SYSTEM_COMMANDS = ../commands/chset/chset.cmd ../commands/date/date.cmd \
     ../commands/submit/submit.cmd \
     ../commands/type/type.cmd \
     ../commands/sysdisk/sysdisk.cmd \
-    ../commands/setdef/setdef.cmd ../commands/batch/batch.cmd
+    ../commands/run80/run80.cmd ../commands/setdef/setdef.cmd ../commands/batch/batch.cmd
+
+# Two utilities ship on the tools disk for the 320 KiB PC-MODE edition.
+PC_TOOLS = ../commands/ren/ren.cmd ../commands/run80/run80.cmd
+PC_SYSTEM_COMMANDS = $(filter-out $(PC_TOOLS),$(SYSTEM_COMMANDS))
 
 # Remaining original system utilities are selected explicitly.
 BASE_SYSTEM_COMMANDS = ../base/pcetime.cmd
@@ -27,7 +31,7 @@ WINDOW_COMMANDS = ../commands/window/window.cmd ../commands/window/wmenu.cmd
 WINDOW_SAMPLES = ../base/carddeck.sub ../base/clear.sub \
     ../base/glass.sub ../base/wordproc.sub
 
-TOOLS_COMMANDS = ../commands/stop/stop.cmd ../commands/asm86/asm86.cmd ../commands/ddt86/ddt86.cmd \
+TOOLS_COMMANDS = $(PC_TOOLS) ../commands/stop/stop.cmd ../commands/asm86/asm86.cmd ../commands/ddt86/ddt86.cmd \
     ../commands/gencmd/gencmd.cmd ../commands/genccpm/genccpm.cmd \
     ../commands/print/print.cmd ../commands/vcmode/vcmode.cmd \
     ../commands/tod/tod.cmd ../commands/era/eraq.cmd \
@@ -40,7 +44,7 @@ EXT_COMMANDS = ../commands/putget/put.cmd ../commands/putget/get.cmd \
     ../commands/dredix/help.edx ../commands/dredix/lsn.edx ../commands/fm/fm.cmd \
     ../commands/systat/systat.cmd
 
-MAINT_COMMANDS = ../commands/dskmaint/dskmaint.cmd ../commands/dform/dform.cmd \
+MAINT_COMMANDS = ../commands/date/date.cmd ../commands/dskmaint/dskmaint.cmd ../commands/dform/dform.cmd \
     ../commands/disk/dcopy.cmd ../commands/disk/dcomp.cmd \
     ../commands/hdmaint/hdmaint.cmd ../commands/initdir/initdir.cmd ../commands/tod/tod.cmd \
     ../commands/config/config.cmd ../commands/function/function.cmd ../commands/setup/setup.cmd ../commands/stop/stop.cmd
@@ -80,10 +84,10 @@ ccpm86base.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/
 	$(TWIST) twist $@.logical.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpm86.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
+ccpm86.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
 	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
-	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm.sys startup.0 $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) 0:
+	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm.sys startup.0 $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmls -F -f $(FORMAT) $@.logical.tmp '0:*.*'
 	# System-disk fallback only finds interpreters marked SYS.
@@ -163,7 +167,7 @@ LARGE_COMMANDS = ../commands/chset/chset.cmd ../commands/date/date.cmd ../comman
     ../commands/help/help.cmd ../commands/helphlp/help.hlp ../commands/ed/ed.cmd \
     ../commands/ren/ren.cmd ../commands/sdir/sdir.cmd ../commands/set/set.cmd \
     ../commands/show/show.cmd ../commands/submit/submit.cmd ../commands/type/type.cmd \
-    ../commands/sysdisk/sysdisk.cmd ../commands/setdef/setdef.cmd ../commands/batch/batch.cmd \
+    ../commands/sysdisk/sysdisk.cmd ../commands/run80/run80.cmd ../commands/setdef/setdef.cmd ../commands/batch/batch.cmd \
     ../base/pcetime.cmd ../commands/stop/stop.cmd ../commands/asm86/asm86.cmd \
     ../commands/ddt86/ddt86.cmd ../commands/gencmd/gencmd.cmd ../commands/genccpm/genccpm.cmd \
     ../commands/print/print.cmd ../commands/vcmode/vcmode.cmd ../commands/tod/tod.cmd \
@@ -262,7 +266,7 @@ check-media: all check-large
 	@set -e; for image in $(SMALL_IMAGES); do \
 	    $(TWIST) untwist $$image $$image.verify.tmp; \
 	    case $$image in \
-	      ccpm86.img) sources='../kernel/sysgen/ccpm.sys startup.0 $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS)' ;; \
+	      ccpm86.img) sources='../kernel/sysgen/ccpm.sys startup.0 $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS)' ;; \
 	      ccpmtools.img) sources='$(TOOLS_COMMANDS)' ;; \
 	      ccpmext.img) sources='$(EXT_COMMANDS)' ;; \
 	      ccpmdev.img) sources='$(DEV_COMMANDS)' ;; \

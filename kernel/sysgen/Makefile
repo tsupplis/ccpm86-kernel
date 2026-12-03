@@ -63,12 +63,14 @@ ccpm.sys: ../../commands/genccpm/genccpm.cmd genccpm.in Makefile $(CONS) $(RSPS)
 	@cmdinfo ccpm.sys
 
 # GENCCPM enumerates local RSPs: isolate the native selection from PCTMP.
-NATIVE_CONS=$(filter-out xios.con,$(CONS))
+NATIVE_CONS=$(filter-out xios.con rtm.con sup.con,$(CONS))
 NATIVE_RSPS=$(filter-out pctmp.rsp,$(RSPS))
-ccpm-native.sys: ../../commands/genccpm/genccpm.cmd genccpm-native.in Makefile $(NATIVE_CONS) $(NATIVE_RSPS) ../con/xiosnat.con ../rsp1/tmp.rsp
+ccpm-native.sys: ../../commands/genccpm/genccpm.cmd genccpm-native.in Makefile $(NATIVE_CONS) $(NATIVE_RSPS) ../con/xiosnat.con ../con/supnat.con ../con/rtmnat.con ../rsp1/tmp.rsp
 	mkdir -p native
 	cp $(NATIVE_CONS) $(NATIVE_RSPS) native/
 	cp ../con/xiosnat.con native/xios.con
+	cp ../con/supnat.con native/sup.con
+	cp ../con/rtmnat.con native/rtm.con
 	cp ../rsp1/tmp.rsp native/tmp.rsp
 	cd native && emu2 ../../../commands/genccpm/genccpm.cmd < ../genccpm-native.in
 	cp native/ccpm.sys $@

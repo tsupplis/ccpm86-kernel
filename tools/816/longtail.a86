@@ -1,0 +1,26 @@
+; Invoke the public F1h API at the 127-character boundary. COUNT checks the
+; guest tail, including its final byte. Using the API bypasses shell line limits.
+        cseg
+        org     0
+        cld
+        push    ds
+        pop     es
+        mov     di,offset filler
+        mov     al,'x'
+        mov     cx,118
+        rep     stosb
+        mov     al,'z'
+        stosb
+        xor     al,al
+        stosb
+        mov     dx,offset packet
+        mov     cl,241
+        int     0e0h
+        xor     dx,dx
+        xor     cx,cx
+        int     0e0h
+        dseg
+        org     100h
+packet  db      0,'B:COUNT '
+filler  rb      121
+        end

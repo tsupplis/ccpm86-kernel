@@ -1,12 +1,33 @@
-# Concurrent CP/M-86 3.1 Kernel and Tools
+# Concurrent CP/M-86 and Concurrent CP/M-816 3.1 Kernels and Tools
 
 **Disk Images are now available as part of the project releases, ready to use !**
 **Full Source Build**
 
-This project preserves Digital Research's Concurrent CP/M-86 3.1 multitask OS as a usable,
-rebuildable system for running and exploring classic 16-bit software. Runnable
-disks and development tools accompany the sources and patch notes, making the
-system more consumable (CP/M-Plus style) and accessible to anyone interested in its history.
+## Synopsis
+
+This project rebuilds Digital Research’s Concurrent CP/M-86 3.1 for the IBM PC
+and XT. **On a NEC V20 or V30, it boots as Concurrent CP/M-816 and provides a
+multitasking CP/M-80 environment.** Unmodified 8080 CP/M 2.2 applications can
+run on separate consoles alongside native CP/M-86 commands. The PC-MODE
+edition can also run supported DOS programs at the same time.
+
+## CCP/M-816 — multitasking CP/M-80
+
+Start a calculation on console 0, press `Ctrl+Alt+2` to switch to console 1,
+and start a second program. The first calculation keeps running. Each CP/M-80
+program gets its own relocatable 64 KiB address space. CCP/M schedules the
+programs and manages their console and file I/O.
+
+| Boot personality | On an 8086/8088 | Additional capability on a V20/V30 |
+| --- | --- | --- |
+| Native TMP | CP/M-86 commands and SUB scripts | Type `NAME.COM` to run a CP/M-80 program directly. `RUN80 NAME.COM` also works. |
+| PC-MODE (PCTMP) | CP/M-86 commands, SUB scripts and supported DOS programs | Use `RUN80 NAME.COM` for CP/M-80. Typing `NAME.COM` selects DOS. |
+
+Both images detect the CPU at boot. On the 320 KiB PC-MODE edition, mount
+`ccpmtools.img` in B: and use `B:RUN80 A:NAME.COM` for a program on A:.
+The guest supports 8080 instructions and the documented CP/M 2.2 calls.
+CP/M 3-specific services are deferred. Concurrency has been tested in PCE;
+physical V20/V30 verification is pending. [Guest API](api.md#cpm-80-guest-interface)
 
 ## PC-MODE is back — DOS programs on Concurrent CP/M-86!
 
@@ -55,8 +76,8 @@ and verification details, and [distributions](#distributions) for all ten disks.
 <img src="images/setup.png" alt="XIOS configuration menu" width="48%">
 <img src="images/dskmaint.png" alt="Disk Maintenance" width="48%">
 <br><sub>System setup &nbsp;·&nbsp; Disk Maintenance</sub>
-<br><img src="images/basic.png" alt="Microsoft BASIC 5.50A" width="48%">
-<br><sub> Microsoft BASIC 5.50A</sub>
+<br><img src="images/basic.png" alt="Microsoft BASIC 5.50" width="48%">
+<br><sub> Microsoft BASIC 5.50</sub>
 <br><img src="images/rose.png" alt="Rose screenshot" width="48%">
 <br><sub>Rose</sub>
 </p>
@@ -65,8 +86,9 @@ and verification details, and [distributions](#distributions) for all ten disks.
 | Goal | Distribution |
 | --- | --- |
 | Full source distribution | Kernel, nine RSPs, most commands; gaps below |
+| CCP/M-816 | Multitasking CP/M-80 on NEC V20/V30 in the native and PC-MODE images |
 | PC-MODE | DOS COM/EXE execution, PCTMP shell, DOS development disk; native TMP boot alternative |
-| Additional tools | ASM80, HEXCOM, DREDIX, DR development chain, Microsoft BASIC 5.50A |
+| Additional tools | ASM80, HEXCOM, DREDIX, DR development chain, Microsoft BASIC 5.50 |
 | Y2K components | SDIR, DATE, SHOW, TOD for CCP/M-86 3.2 through Concurrent DOS 4.1; 3.1 fixes included |
 | Usability and Bug fixes| CP/M Plus usability, known problem fixes (like the failing sysdisk on systems with 2 floppies and a hard disk) ... |
 | Storage | The XIOS supports native **720K/1.2M/1.44M**  (compatible with 144FEAT2, no need for specific bootloader),and also supports CP/M Partitions up to 31.5MB and is forward compatible with CDOS 4.1  ... |
@@ -117,8 +139,9 @@ drives, invalid names, resource limits and malformed executables.
 | `SETDEF` | Show current settings |
 | `SETDEF *,A:,C:` | Search the current drive, then A: and C: |
 | `SETDEF [ORDER=(CMD,SUB)]` | Search CMD, then SUB on each drive |
-| `SETDEF [ORDER=(CMD,DOS)]` | Search CMD, COM, EXE, BAT on each drive (default) |
+| `SETDEF [ORDER=(CMD,DOS)]` | PC-MODE default. Search CMD, COM, EXE, BAT on each drive |
 | `SETDEF [ORDER=(CMD,SUB,DOS)]` | Search CMD, SUB, COM, EXE, BAT on each drive |
+| `SETDEF [ORDER=(CMD,COM)]` | Native TMP. Search CMD then CP/M-80 COM on each drive |
 | `SETDEF * [ORDER=(CMD)]` | Search only the current drive for CMD commands, then the system fallback |
 
 Resident commands take priority; an explicit drive bypasses the path.
@@ -128,7 +151,9 @@ changed or rebooted. Add SETDEF to `STARTUP.nnn` for persistent preferences.
 
 Automatic SUB execution requires the rebuilt `SUBMIT.CMD` on the search
 path. An explicit `.SUB` runs a script even when SUB is absent from the search
-order. Native TMP accepts the same settings and ignores DOS entries.
+order. Native TMP defaults to CMD. On a NEC V20 or V30, type `NAME.COM` to
+run an 8080 CP/M program. Use `CMD,COM` or `CMD,SUB,COM` for bare names.
+
 Loading commands from other drives preserves the working drive and user.
 See `HELP SETDEF` and [Patches](patches.md) for details and limitations.
 
@@ -161,7 +186,7 @@ affected. See `HELP PUT`, `HELP GET` and `HELP RDR`.
 | --- | --- | --- |
 | `ccpm86.img` | Yes | PC-MODE/PCTMP kernel and core commands listed below |
 | `ccpmnative.img` | Yes | Native TMP kernel and the same core commands |
-| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
+| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
 | `ccpmext.img` | No | FM, DREDIX with HELP.EDX and LSN.EDX, PUT, GET, RDR, SYSTAT, PIP |
 | `ccpmmaint.img` | Yes | PC-MODE/PCTMP kernel, DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT, INITDIR, CONFIG, FUNCTION, SETUP, STOP, TOD, PIP |
 | `ccpmdev.img` | No | RASM86, LINK86, LIB86, XREF86, SID86, CBAS86, CRUN86, PBASIC, MBASIC.CMD, ASM80, HEXCOM |
@@ -179,7 +204,8 @@ mount it in B:. DOS tools require PC-MODE on CCP/M or CDOS. Neither
 MBASIC.CMD nor MBASIC.COM is included on the development companion.
 
 Core commands: BATCH, CHSET, DATE, ED, ERA, HELP with HELP.HLP, PCETIME,
-PIP, REN, SDIR, SET, SETDEF, SHOW, SUBMIT, SYSDISK and TYPE.
+PIP, SDIR, SET, SETDEF, SHOW, SUBMIT, SYSDISK and TYPE. REN and RUN80 are on
+the tools disk for the 320 KiB PC-MODE edition and on the native and 1.44 MB system disks.
 Bootable disks also contain STARTUP.0.
 
 `make dist` places the images above and `disks.zip` containing all ten at the repository root.
@@ -241,6 +267,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `set` | Set file and drive attributes | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `setup` | Customize IBM PC/XT XIOS settings | Original | Reverse engineered from CCP/M-86 |  |
 | `show` | Display disk space and drive information | — | Recompiled from CCP/M-86 3.1 and adapted, Y2K patched |  |
+| `run80` | Run an 8080 CP/M COM on a NEC V20/V30 | — | Project command for both personalities |  |
 | `setdef` | Display/change the per-console command drive list; fixed system fallback | — | New, Source-built `SETDEF.CMD`; local kernel extension |  |
 | `stop` | List processes and request termination | — | Ported from the maintained CDOS reconstruction; standard CCP/M 3.1 services |  |
 | `submit` | Run batch command files | — | Recompiled from CCP/M-86 3.1 and adapted |  |
@@ -288,7 +315,7 @@ includes the rebuilt `commands/print/print.cmd`. See
 | `cbas86.cmd` | CBASIC compiler | 1.4 | Digital Research |
 | `crun86.cmd` | CBASIC runtime | 1.4 | Digital Research |
 | `pbasic.cmd` | Personal BASIC | 1.2 | Digital Research |
-| `mbasic86.cmd` | [BASIC-86 recreation](https://github.com/tsupplis/cpm86-msbasic) | 5.50A | Microsoft lineage |
+| `mbasic86.cmd` | [BASIC-86 recreation](https://github.com/tsupplis/cpm86-msbasic) | 5.50 | Microsoft lineage |
 | `mbas522.cmd` | BASIC-86 reference; archive only | 5.22 | Microsoft |
 
 ## Y2K utilities

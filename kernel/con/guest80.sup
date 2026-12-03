@@ -1,0 +1,189 @@
+; Native TMP CP/M-80 process support, NEC V20/V30.
+; The TPA and native interrupt stack are process allocations. SUP shares
+; one BRKEM session across runnable and blocked guests until RTM terminates
+; the final owner. Ordinary IRQs use the existing RTM register save paths.
+
+guest_top       equ 0f900h              ; BDOS entry and end of application TPA
+guest_dpb       equ 0fa00h
+guest_alv       equ 0fa20h              ; room for 1024 allocation bytes
+vec_enter       equ 0e8h
+vec_call        equ 0e9h
+
+guest_records   dw 0                    ; serialized by MXLoad
+guest_count     dw 0                    ; updated with interrupts masked
+saved_vectors   rw 4
+
+guest_detect:
+        mov ax,0f0fh
+        db 0d5h,10h                     ; NEC AAD uses 10, Intel uses immediate 16
+        cmp al,0a5h ! jne detected
+        mov guest_cpu,1
+detected:
+        ret
+
+guest_start:
+        ; The loader provided a standard native base page in DS. Keep the
+        ; CLI's two default FCBs and counted tail, replacing only page zero.
+        cli
+        mov ax,ds ! add ax,1000h ! mov ss,ax ! mov sp,0200h
+        sti ! cld
+        push ds ! pop es
+        xor ax,ax ! xor di,di ! mov cx,05ch/2 ! rep stosw
+        mov byte ptr .0,0c3h ! mov word ptr .1,guest_top+(offset bios80-offset image80)+3
+        mov byte ptr .5,0c3h ! mov word ptr .6,guest_top
+        push cs ! pop ds
+        mov si,offset image80 ! mov di,guest_top
+        mov cx,offset end80-offset image80 ! rep movsb
+        push es ! pop ds
+        mov cl,25 ! int 0e0h ! push ax
+        mov cl,32 ! mov dl,0ffh ! int 0e0h
+        mov cl,4 ! shl al,cl ! pop bx ! or al,bl ! mov byte ptr .4,al
+        mov cl,al
+        cli
+        push ds ! mov ds,sysdat ! mov bx,rlr
+        or p_sflag[bx],psf_live80 ! pop ds
+        inc cs:word ptr guest_count
+        cmp cs:word ptr guest_count,1 ! jne guest_join
+        xor ax,ax ! mov es,ax
+        mov di,vec_enter*4 ! mov si,offset saved_vectors ! mov bx,4
+save_vec:
+        mov ax,es:[di] ! mov cs:[si],ax
+        add si,2 ! add di,2 ! dec bx ! jnz save_vec
+        mov di,vec_enter*4
+        mov es:word ptr [di],guest_top+(offset start80-offset image80) ! mov es:2[di],ds
+        mov es:word ptr 4[di],offset guest_bdos ! mov es:6[di],cs
+        push ds ! pop es
+        db 0fh,0ffh,vec_enter            ; BRKEM
+guest_join:
+        ; Later guests enter on their own native stacks. RETEM at retirement
+        ; uses a separate resident return frame, independent of entry order.
+        mov ax,2 ! push ax ! push ds
+        mov ax,guest_top+(offset start80-offset image80) ! push ax ! iret
+
+guest_retire:
+        ; Called from the internal BDOS termination path with DS=SYSDAT.
+        ; Preserve the dispatch registers, atomically release ownership,
+        ; and close the CPU session before the TPA is freed.
+        pushf ! cli ! push bx
+        mov bx,rlr ! test p_sflag[bx],psf_live80 ! jz retire_done
+        and p_sflag[bx],not psf_live80
+        dec cs:word ptr guest_count ! jnz retire_done
+        push ax ! push cx ! push es ! push di ! push si
+        xor ax,ax ! mov es,ax ! mov di,vec_enter*4
+        mov si,offset saved_vectors ! mov cx,4
+restore_vec:
+        mov ax,cs:[si] ! stosw ! add si,2 ! loop restore_vec
+        pushf ! push cs ! mov ax,offset back_native ! push ax
+        mov ax,2 ! push ax ! push cs ! mov ax,offset close80 ! push ax
+        iret
+close80:
+        db 0edh,0fdh                   ; RETEM, fetched in 8080 mode
+back_native:
+        pop si ! pop di ! pop es ! pop cx ! pop ax
+retire_done:
+        pop bx ! popf ! ret
+
+guest_bdos:
+        sti ! cld
+        push bp ! push ds ! push es ! push dx ! push cx
+        xor ch,ch
+        cmp cl,12 ! je version80
+        cmp cl,7 ! je get_iobyte
+        cmp cl,8 ! je set_iobyte
+        cmp cl,27 ! je copy_alv
+        cmp cl,31 ! je copy_dpb
+        cmp cl,26 ! jne service_range
+        cmp dx,0ff80h ! ja invalid80     ; one entire DMA record must fit
+service_range:
+        cmp cl,37 ! jbe service80
+        cmp cl,40 ! jne invalid80
+service80:
+        or cl,cl ! jnz call_service
+        xor dx,dx                       ; process exit code
+call_service:
+        int 0e0h
+        pop cx
+        cmp cl,11 ! jne guest_result
+        or al,al ! jz guest_result
+        mov al,0ffh ! mov bl,al
+        jmps guest_result
+version80:
+        mov bx,022h ! jmps value80
+get_iobyte:
+        xor bx,bx ! mov bl,byte ptr .3 ! jmps value80
+set_iobyte:
+        mov byte ptr .3,dl ! xor bx,bx ! jmps value80
+invalid80:
+        mov bx,0ffffh ! jmps value80
+copy_dpb:
+        mov cl,31 ! int 0e0h
+        cmp bx,0ffffh ! je no_table
+        mov di,guest_dpb ! mov cx,15 ! jmps copy_table
+copy_alv:
+        ; CP/M-80 near-pointer results must point inside this guest.
+        mov cl,31 ! int 0e0h
+        cmp bx,0ffffh ! je no_table
+        mov ax,es:5[bx] ! mov cl,3 ! shr ax,cl ! inc ax
+        cmp ax,1024 ! ja no_table
+        push ax ! mov cl,27 ! int 0e0h ! pop cx
+        cmp bx,0ffffh ! je no_table
+        mov di,guest_alv
+copy_table:
+        mov si,bx ! mov bx,di
+        push es ! push ds ! pop es ! pop ds ! rep movsb
+        jmps value80
+no_table:
+        xor bx,bx
+value80:
+        mov ax,bx ! pop cx
+guest_result:
+        mov ch,bh ! pop dx ! pop es ! pop ds ! pop bp ! iret
+
+; Copied into the high end of each TPA. Page zero points at the BDOS entry
+; and BIOS warm boot jump. Disk BIOS requests report failure. File I/O is
+; mediated by CCP/M BDOS, which owns drives, buffers and file locks.
+image80:
+        db 0edh,0edh,vec_call,0c9h      ; CALLN vec_call / RET
+start80:
+        db 031h,0feh,0ffh,0fbh,0c3h,0,1 ; LXI SP,FFFE / EI / JMP 0100
+bios80:
+        db 0c3h ! dw guest_top+(offset boot80-offset image80)
+        db 0c3h ! dw guest_top+(offset boot80-offset image80)
+        db 0c3h ! dw guest_top+(offset status80-offset image80)
+        db 0c3h ! dw guest_top+(offset input80-offset image80)
+        db 0c3h ! dw guest_top+(offset output80-offset image80)
+        db 0c3h ! dw guest_top+(offset list80-offset image80)
+        db 0c3h ! dw guest_top+(offset punch80-offset image80)
+        db 0c3h ! dw guest_top+(offset reader80-offset image80)
+        db 0c3h ! dw guest_top+(offset noop80-offset image80)
+        db 0c3h ! dw guest_top+(offset null80-offset image80)
+        db 0c3h ! dw guest_top+(offset noop80-offset image80)
+        db 0c3h ! dw guest_top+(offset noop80-offset image80)
+        db 0c3h ! dw guest_top+(offset noop80-offset image80)
+        db 0c3h ! dw guest_top+(offset error80-offset image80)
+        db 0c3h ! dw guest_top+(offset error80-offset image80)
+        db 0c3h ! dw guest_top+(offset idle80-offset image80)
+        db 0c3h ! dw guest_top+(offset null80-offset image80)
+boot80:
+        db 0eh,0,0c3h ! dw guest_top
+status80:
+        db 0eh,11,0c3h ! dw guest_top
+input80:
+        db 01eh,0fdh,0eh,6,0c3h ! dw guest_top
+output80:
+        db 059h,0eh,2,0c3h ! dw guest_top
+list80:
+        db 059h,0eh,5,0c3h ! dw guest_top
+punch80:
+        db 059h,0eh,4,0c3h ! dw guest_top
+reader80:
+        db 0eh,3,0c3h ! dw guest_top
+noop80:
+        db 0c9h
+null80:
+        db 021h,0,0,0c9h
+error80:
+        db 03eh,1,0c9h
+idle80:
+        db 03eh,0ffh,0c9h
+end80:

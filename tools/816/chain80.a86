@@ -1,0 +1,20 @@
+; Native BDOS 47 takes a NUL-terminated command line in the DMA buffer.
+        cseg
+        org     0
+        mov     dx,offset command
+        mov     cl,26
+        int     0e0h
+        mov     cl,47
+        int     0e0h
+        mov     dx,offset failed
+        mov     cl,9
+        int     0e0h
+        xor     dx,dx
+        xor     cx,cx
+        int     0e0h
+        dseg
+        org     100h
+command db      'b:args.com a:one.txt b:two.bin',0
+        rb      128
+failed  db      'CHAIN RETURNED',13,10,'$'
+        end

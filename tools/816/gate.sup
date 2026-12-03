@@ -1,0 +1,107 @@
+; Native CCP/M diagnostic, NEC V20/V30 only. Linked into the test supervisor.
+; Vector 80h is the BRKEM destination. Vectors 81h and 82h are reached
+; by CALLN from the guest. The native launcher enters through INT 83h.
+gate_init:
+        pushf
+        cli
+        push es
+        xor ax,ax
+        mov es,ax
+        mov es:word ptr .0204h,offset guest_bdos
+        mov es:word ptr .0206h,cs
+        mov es:word ptr .0208h,offset guest_exit
+        mov es:word ptr .020ah,cs
+        mov es:word ptr .020ch,offset guest_enter
+        mov es:word ptr .020eh,cs
+if abtprobe
+        mov es:word ptr .0210h,offset guest_terminate
+        mov es:word ptr .0212h,cs
+endif
+        pop es
+        popf
+        ret
+
+live_guests db 0
+
+        db 'R80G'               ; launcher verifies the private vector
+guest_enter:
+        ; DS = guest TPA. SS:SP still belongs to the native launcher.
+if abtprobe
+        call record_guest
+        jnc admitted
+        iret
+admitted:
+endif
+        inc cs:byte ptr live_guests
+        cmp cs:byte ptr live_guests,1
+        jne guest_join
+        xor ax,ax
+        mov es,ax
+        mov es:word ptr .0200h,0ff00h
+        mov es:word ptr .0202h,ds
+        db 00fh,0ffh,080h       ; BRKEM 80h
+guest_return:
+        iret                    ; original INT 83h frame
+
+guest_join:
+        ; Match the first guest's native BRKEM return frame. Either guest
+        ; can now be the last one and execute RETEM on its own stack.
+        pushf
+        push cs
+        mov ax,offset guest_return
+        push ax
+        mov ax,0002h            ; 8080 mode, interrupts off until guest EI
+        push ax
+        push ds
+        mov ax,0ff00h
+        push ax
+        iret
+
+guest_bdos:
+        cmp cl,0
+        je guest_exit
+        cmp cl,1
+        je guest_service
+        cmp cl,9
+        je guest_service
+if fileprobe
+        cmp cl,15               ; open / close
+        je guest_service
+        cmp cl,16
+        je guest_service
+        cmp cl,20               ; sequential read / write
+        je guest_service
+        cmp cl,21
+        je guest_service
+        cmp cl,22               ; make file
+        je guest_service
+        cmp cl,26               ; set DMA offset in guest segment
+        je guest_service
+endif
+        mov al,0ffh             ; unsupported diagnostic service
+        iret
+guest_service:
+        sti
+        push bp                 ; NEC maps the 8080 stack pointer to BP
+        push ds
+        push es
+        int 0e0h
+        pop es
+        pop ds
+        pop bp
+        iret
+
+guest_exit:
+        cli                     ; serialize last-exit decision through RETEM
+if abtprobe
+        call forget_guest
+endif
+        dec cs:byte ptr live_guests
+        jz guest_last
+        add sp,12               ; discard CALLN and native BRKEM frames
+        iret
+guest_last:
+        mov bp,sp
+        mov word ptr [bp],0ff10h ; return from CALLN to the guest RETEM
+        and word ptr 4[bp],0fdffh
+        iret

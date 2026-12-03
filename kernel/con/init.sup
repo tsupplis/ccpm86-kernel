@@ -73,7 +73,11 @@ init:
 nbdo:	test module_map,ciomod_bit ! jz ncio
 	    push bx ! callf dword ptr ciomod[bx] ! pop bx	; init CIO
 
-ncio:	test module_map,xiosmod_bit ! jz nxio
+ncio:
+if guest816
+        call guest_detect                 ; publish capability before XIOS sign-on
+endif
+        test module_map,xiosmod_bit ! jz nxio
 	    push ds ! push es
 	    callf dword ptr xiosmod[bx] ! pop es ! pop ds	; init XIOS
 

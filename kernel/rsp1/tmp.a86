@@ -71,6 +71,7 @@ s_ccpmseg  equ	word ptr 40H	;begin CCPM segment
 s_sysdisk  equ  byte ptr 04bh	;system disk
 s_ncns	   equ	byte ptr 47H    ;sys. consoles
 s_version  equ	word ptr 78h	;ofst ver. str in SUP
+s_guest80  equ  byte ptr 09eh   ; native 8080 COM capability
 
 
 ;	Some RSP format equates
@@ -137,8 +138,18 @@ tmp:	; PROGRAM MAIN - INITIALIZATION
 
 	call attach			;print version
 	push ds ! mov ds,sysdatseg
-	mov dx,.s_version
-	mov ds,.s_ccpmseg
+        mov al,.s_guest80
+        mov dx,.s_version
+        mov ds,.s_ccpmseg
+        or al,al ! jz print_version
+        ; Insert the extra digit only in the standard GENCCPM product name.
+        ; Continue with the generated version, copyright and OEM label.
+        push es ! push cs ! pop es
+        mov si,dx ! mov di,offset title816 ! mov cx,title_len
+        cld ! repe cmpsb ! pop es
+        jne print_version
+        push si ! mov dx,offset title816 ! call printstring ! pop dx
+print_version:
 	call print_ds_string ! pop ds
 	call detach
 
@@ -651,6 +662,8 @@ clierrtab	dw	e_nullcmd,	0	;null command
         dw e_nondp,ndperr
         dw e_no_cseg,csegerr
         dw e_nosubmit,nosubmiterr
+        dw 45,necerr
+        dw 46,comerr
         dw e_subtail,subtailerr
         dw e_fixuprec,fixuperr
         dw e_ill_lst,listerr
@@ -666,6 +679,9 @@ clierrtab	dw	e_nullcmd,	0	;null command
 prompt		db	'>$'
 crlfstr		db	13,10,'$'
 errstr db 'Command error: $'
+title816 db 13,10,'Concurrent CP/M-8'
+title_len equ (offset $)-(offset title816)
+        db '1$'
 memerr db 'Not enough memory$'
 pderr db 'Too many active processes$'
 fnameerr db 'Invalid name (max 8 characters)$'
@@ -673,6 +689,8 @@ ftypeerr db 'Invalid extension (max 3 characters)$'
 passwderr db 'Invalid password (max 8 characters)$'
 loaderr db 'Invalid or empty CMD file$'
 readerr db 'Disk error while reading CMD file$'
+necerr db 'CP/M-80 programs require a NEC V20 or V30$'
+comerr db 'Empty or oversized CP/M-80 program$'
 openerr db 'Command not found. Use ? for help$'
 qfullerr db 'Command queue full; retry$'
 aborterr db 'Command cancelled$'

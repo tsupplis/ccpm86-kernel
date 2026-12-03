@@ -216,6 +216,9 @@ abt_ok:				; this process will be aborted
 				; terminating process comes back into
 	  			; context
 	  xor ax,ax		; on exit from dispatcher interrupts
+if guest816
+	  pushf ! pop ax ! and ax,8000h	; resume native termination with IF clear
+endif
 	  mov u_flag_sav,ax	; will be off
 	  mov u_inint,false	; return into context with a RET and
 				; not an IRET

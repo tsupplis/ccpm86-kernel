@@ -1,0 +1,115 @@
+; Diagnostic command for the native CCP/M test kernel: RUN80 name.COM
+; GENCMD EXTRA[M1000] allocates a separate 64 KiB TPA for this process.
+        cseg
+        org 0
+start:
+        cli
+        mov ax,ds
+        mov ss,ax
+        mov sp,offset stacktop
+        sti
+        cld
+        ; Refuse a stock kernel before entering the private diagnostic vector.
+        push es
+        xor ax,ax
+        mov es,ax
+        les bx,es:dword ptr .020ch
+        sub bx,4
+        cmp es:word ptr [bx],3852h
+        jne no_gate
+        cmp es:word ptr 2[bx],4730h
+no_gate:
+        pop es
+        je have_gate
+        jmp unavailable
+have_gate:
+        xor ax,ax
+        xor di,di
+        mov cx,8000h
+        rep stosw
+
+        mov dx,05ch             ; CCP/M default FCB for first argument
+        mov cl,15
+        int 0e0h
+        cmp al,0ffh
+        je failed
+        mov dx,es
+        mov cl,51
+        int 0e0h
+        mov si,0100h
+read_record:
+        ; One scratch record below the entry stub lets us detect overflow
+        ; without reading across the end of the segment.
+        push si
+        mov dx,si
+        mov cl,26
+        int 0e0h
+        mov dx,05ch
+        mov cl,20
+        int 0e0h
+        pop si
+        cmp al,1
+        je eof
+        or al,al
+        jnz close_failed
+        cmp si,0fe80h
+        jae close_failed
+        add si,80h
+        jmps read_record
+eof:
+        cmp si,100h
+        je close_failed
+        mov dx,05ch
+        mov cl,16
+        int 0e0h
+        cmp al,0ffh
+        je failed
+        mov si,offset page0
+        xor di,di
+        mov cx,page_len
+        rep movsb
+        mov si,offset entry80
+        mov di,0ff00h
+        mov cx,entry_len
+        rep movsb
+        push ds
+        push es
+        push es
+        pop ds
+        int 083h
+        pop es
+        pop ds
+        mov dx,offset done
+        jmps finish
+close_failed:
+        mov dx,05ch
+        mov cl,16
+        int 0e0h
+failed:
+        mov dx,offset error_msg
+        jmps finish
+unavailable:
+        mov dx,offset kernel_msg
+finish:
+        mov cl,9
+        int 0e0h
+        xor dx,dx
+        xor cx,cx
+        int 0e0h
+
+        dseg
+        org 0100h
+page0   db 0edh,0edh,82h,0,0   ; CALLN exit
+        db 0edh,0edh,81h,0c9h  ; CALLN BDOS / RET
+page_len equ offset $ - offset page0
+entry80 db 031h,0feh,0feh      ; LXI SP,FEFEh (zero return address)
+        db 0fbh,0c3h,0,1       ; EI / JMP 0100h
+        rb 9
+        db 0edh,0fdh           ; RETEM at FF10h
+entry_len equ offset $ - offset entry80
+done    db 13,10,'RUN80 returned',13,10,'$'
+error_msg db 13,10,'RUN80 load failed',13,10,'$'
+kernel_msg db 13,10,'RUN80 requires diagnostic CCP/M',13,10,'$'
+        rb 512
+stacktop db 0
+        end

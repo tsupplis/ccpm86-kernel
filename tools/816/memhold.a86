@@ -1,0 +1,22 @@
+; Occupy all regions big enough for a guest until a key releases the process.
+        cseg
+        org     0
+again:  mov     dx,offset mcb
+        mov     cl,55
+        int     0e0h
+        or      bx,bx
+        jz      again
+        mov     dx,offset held
+        mov     cl,9
+        int     0e0h
+        mov     cl,1
+        int     0e0h
+        xor     cx,cx
+        xor     dx,dx
+        int     0e0h
+        dseg
+        org     100h
+mcb     dw      0,1000h
+        db      0
+held    db      'MEMORY HELD',13,10,'$'
+        end

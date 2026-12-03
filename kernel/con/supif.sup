@@ -151,6 +151,11 @@ netchk:
     cmp cl,240 ! jne sd_not240
     jmp setdef_ent
 sd_not240:
+if guest816
+    cmp cl,241 ! jne ordinary_func
+    jmp run80_ent
+ordinary_func:
+endif
 ;	enter here for network check
 ;	check for function numbers represented in function table,
 ;	ENTTAB_TABLE.  Table space is saved by making the functions
@@ -234,6 +239,11 @@ if not netversion
 endif
 
 localfunc:					;not over the network
+if guest816
+	cmp ax,f_bdosterm ! jne local_dispatch
+	call guest_retire
+local_dispatch:
+endif
 	cmp ah,sup ! je insup			;AH=module, AL=function	
 	    mov cl,ah
 	    mov ch,module_map ! shr ch,cl	;does module exist ?

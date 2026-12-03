@@ -5,6 +5,7 @@ mpmseg                  equ     ds:word ptr .040h
 endseg                  equ     ds:word ptr .044h
 nflags                  equ     ds:byte ptr .04Ah
 sysdisk                 equ     ds:byte ptr .04Bh
+guestcap                equ     ds:byte ptr .09Eh                ; native 8080 COM available
 tempdisk                equ     ds:byte ptr .050h
 mdul                    equ     ds:word ptr .058h
 mfl                     equ     ds:word ptr .05Ah

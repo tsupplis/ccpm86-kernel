@@ -76,6 +76,7 @@ command_sent			equ	offset command_sent_image
 sd_supervisor_segment		equ	0040h
 sd_system_disk			equ	004bh
 sd_running_process		equ	0068h
+sd_guest80               equ     009eh
 sd_banner_offset		equ	0078h
 pd_console_number		equ	0020h
 
@@ -320,8 +321,26 @@ process_start:
 	call	console_attach
 	push	ds
 	mov	ds,word ptr .rsp_sysdat_segment
+	mov	al,byte ptr .sd_guest80
 	mov	dx,word ptr .sd_banner_offset
 	mov	ds,word ptr .sd_supervisor_segment
+        or      al,al
+        jz      print_product
+        push    es
+        push    cs
+        pop     es
+        mov     si,dx
+        mov     di,offset product816
+        mov     cx,product_len
+        cld
+        repe    cmpsb
+        pop     es
+        jne     print_product
+        push    si
+        mov     dx,offset product816
+        call    print_code_string
+        pop     dx
+print_product:
 	call	print_data_string
 	pop	ds
 	call	initialize_pc_mode
@@ -7651,6 +7670,10 @@ dos_dispatch_handler		equ	dos_dispatch_entry
 
 ;------------------------------------------------------------------------------
 ; interrupt_vectors (3713h)
+product816      db      13,10,'Concurrent CP/M-8'
+product_len     equ     (offset $)-(offset product816)
+                db      '1$'
+
 ; Fourteen packed records: interrupt number (byte), handler offset (word).
 ; The installation loop at 14FEh supplies CS for each vector's segment word.
 ; PD user-dispatch callbacks manage ownership as the scheduler switches tasks.

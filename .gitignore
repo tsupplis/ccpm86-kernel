@@ -65,6 +65,9 @@ local/**
 /media/*.img.logical.tmp
 !/dev/*.com
 
+/kernel/con/supnat.a86
+/kernel/con/rtmnat.a86
+
 # Independent XIOS assembly work directories
 /kernel/con/.xios/
 

@@ -8,7 +8,7 @@ Root `make dist` copies the ten distribution images to the root alongside
 | --- | --- | --- |
 | `ccpm86.img` | Yes | PC-MODE/PCTMP kernel and core commands listed below |
 | `ccpmnative.img` | Yes | Native TMP kernel and the same core commands |
-| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
+| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
 | `ccpmext.img` | No | FM, DREDIX with HELP.EDX and LSN.EDX, PUT, GET, RDR, SYSTAT, PIP |
 | `ccpmmaint.img` | Yes | PC-MODE/PCTMP kernel, DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT, INITDIR, CONFIG, FUNCTION, SETUP, STOP, TOD, PIP |
 | `ccpmdev.img` | No | RASM86, LINK86, LIB86, XREF86, SID86, CBAS86, CRUN86, PBASIC, MBASIC.CMD, ASM80, HEXCOM |
@@ -26,7 +26,8 @@ mount it in B:. DOS tools require PC-MODE on CCP/M or CDOS. Neither
 MBASIC.CMD nor MBASIC.COM is included on the development companion.
 
 Core commands: BATCH, CHSET, DATE, ED, ERA, HELP with HELP.HLP, PCETIME,
-PIP, REN, SDIR, SET, SETDEF, SHOW, SUBMIT, SYSDISK and TYPE.
+PIP, SDIR, SET, SETDEF, SHOW, SUBMIT, SYSDISK and TYPE. REN and RUN80 ship
+on the tools disk for the 320 KiB PC-MODE edition and on the native and 1.44 MB system disks.
 Bootable disks also contain STARTUP.0.
 
 The seven original images are 327,680 bytes; the three 1.44MB images

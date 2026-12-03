@@ -1,3 +1,5 @@
+native80 equ 0              ; native TMP search policy
+guest816 equ 1              ; production CP/M-80 runtime
 	include cpyright.def
 
 ;*****************************************************
@@ -31,6 +33,9 @@
 	eject ! include load.sup
 	eject ! include parse.sup
 	eject ! include rpl.sup
+if guest816
+	eject ! include guest80.sup
+endif
 	eject ! include patch.cod
 	eject ! include basep.fmt
 	eject ! include lstk.fmt

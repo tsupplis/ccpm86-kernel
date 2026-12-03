@@ -127,6 +127,8 @@ pcm_ctlo	equ	00080h	; disable control O
 pcm_rsx		equ	00300h	; 2 bits used by RSX for status
 ;
 ;               Second Flag Values
+psf_com80       equ     00004h  ; child loaded from a flat CP/M-80 COM
+psf_live80      equ     00008h  ; child entered the shared NEC session
 psf_suspend     equ     00001h  ; suspend if in background
 psf_em87        equ     00002h  ; using 8087 emulator
 

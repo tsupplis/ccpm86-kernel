@@ -1,0 +1,129 @@
+;*****************************************************************************
+;
+;	RUN80 - launch an 8080 CP/M 2.2 program under Concurrent CP/M-816
+;
+;	Syntax: RUN80 [d:]name[.COM] [arguments]
+;	Build:  make -C commands/run80
+;
+;	TMP and PCTMP pass a counted command tail in the CP/M-86 base page.
+;	RUN80 converts it to the local F1h launch packet documented in api.md.
+;	The supervisor resolves the filename, loads the guest and assigns its
+;	console. This command can exit as soon as the launch succeeds.
+;
+;*****************************************************************************
+	title	'RUN80 - launch a CP/M-80 program'
+
+os_interrupt	equ	0e0h		; Concurrent CP/M system entry
+c_writebuf	equ	9
+f_run80		equ	0f1h		; project-local supervisor function
+
+tail_length	equ	080h		; base-page count, excludes length byte
+tail_text	equ	081h
+max_tail	equ	127
+tab		equ	9
+
+	cseg
+	org	0
+
+;-----------------------------------------------------------------------------
+; Build the packet in DATA from the counted tail. Strip leading blanks and
+; tabs. Copy the filename and remaining arguments together for the CLI parser.
+;-----------------------------------------------------------------------------
+entry:
+	cld
+	push	ds
+	pop	es			; MOVSB/STOSB destination is also DATA
+	xor	cx,cx
+	mov	cl,byte ptr .tail_length
+	cmp	cl,max_tail
+	ja	show_usage
+	mov	si,tail_text
+
+skip_space:
+	jcxz	show_usage
+	lodsb
+	dec	cx
+	cmp	al,' '
+	je	skip_space
+	cmp	al,tab
+	je	skip_space
+
+	dec	si			; include the first filename character
+	inc	cx
+	mov	di,offset command
+	rep	movsb
+	xor	al,al
+	stosb				; F1h takes a NUL-terminated string
+
+;-----------------------------------------------------------------------------
+; F1h takes DS:DX -> packet. AX = 0 on success. On failure, CX holds the
+; supervisor error code and RUN80 still owns the console for diagnostics.
+;-----------------------------------------------------------------------------
+	mov	dx,offset packet
+	mov	cl,f_run80
+	int	byte ptr os_interrupt
+	or	ax,ax
+	jz	finish
+
+	mov	si,offset errors
+find_error:
+	lodsw				; next error code, or zero at end of table
+	or	ax,ax
+	jz	unknown_error
+	cmp	ax,cx
+	lodsw				; message offset; LODSW preserves the comparison
+	jne	find_error
+	mov	dx,ax
+	jmps	print_message
+
+unknown_error:
+	mov	dx,offset failed
+	jmps	print_message
+show_usage:
+	mov	dx,offset syntax
+print_message:
+	mov	cl,c_writebuf
+	int	byte ptr os_interrupt
+
+finish:
+	xor	dx,dx
+	xor	cx,cx			; P_TERM (0), normal termination
+	int	byte ptr os_interrupt
+
+;-----------------------------------------------------------------------------
+; Private data starts after the loader's 100h-byte base page. F1h copies a
+; whole CLI control block: one local selector byte and 129 bytes of text.
+;-----------------------------------------------------------------------------
+	dseg
+	org	100h
+
+packet		db	0		; local command
+command		rb	129
+
+; Supervisor errors (kernel/con/err.def), paired with offsets in DATA.
+; The zero terminator has no message word.
+errors		dw	2,unsupported	; unknown function on older kernels
+		dw	3,nomemory
+		dw	12,noprocess
+		dw	18,nomemory	; no unused memory descriptor
+		dw	23,baddrive
+		dw	24,syntax	; invalid filename
+		dw	25,syntax	; invalid file type
+		dw	29,readerr
+		dw	30,missing
+		dw	45,neednec
+		dw	46,badcom
+		dw	0
+
+syntax		db	'Usage: RUN80 [d:]name[.COM] [arguments]',13,10,'$'
+neednec		db	'CP/M-80 programs require a NEC V20 or V30',13,10,'$'
+badcom		db	'Empty or oversized CP/M-80 program',13,10,'$'
+missing		db	'CP/M-80 program not found',13,10,'$'
+nomemory	db	'Not enough memory',13,10,'$'
+noprocess	db	'Too many active processes',13,10,'$'
+baddrive	db	'Invalid drive',13,10,'$'
+readerr		db	'Disk read error',13,10,'$'
+unsupported	db	'RUN80 requires an 816-capable kernel',13,10,'$'
+failed		db	'CP/M-80 launch failed',13,10,'$'
+
+	end

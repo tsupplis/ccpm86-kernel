@@ -150,7 +150,7 @@ err_intercept	dw	0,0		; BDOS does a callf here
 					; if second word is <> 0
 slr		dw	offset mem_spb	; Sync List Root
 		dw	0,0,0		; RESERVED
-                db      0               ; RESERVED
+guest_cpu        db      0               ; 009Eh: native 8080 COM loader available
 
 xpcns           db      0               ; # physical consoles            
 iofs87          rw      1               ; address of NDP interrupt

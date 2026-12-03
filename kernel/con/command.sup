@@ -5,6 +5,16 @@
 ;*
 ;*****************************************************
 ;=========
+if guest816
+; Explicit CP/M-80 launch with a normal CLI control block. Never chain:
+; the caller must remain able to report a failed allocation or read.
+run80_ent:
+        or dx,dx ! jz run80_bad
+        cmp dx,0ff7eh ! ja run80_bad
+        mov al,1 ! jmps cli_mode
+run80_bad:
+        mov bx,0ffffh ! mov cx,e_badfname ! ret
+endif
 chain_ent:
 ;=========
 
@@ -51,6 +61,9 @@ cli_ent:
 ;		   = 0ffffh if failure has occured
 ;		CX = error code
 
+    xor al,al
+cli_mode:
+    push ax                    ; private until this caller owns CLI sync
 	mov bx,rlr ! mov ax,p_flag[bx]
 	push ax				;save flags on stack
 if netversion
@@ -66,9 +79,9 @@ if netversion
 endif  
 	push dx				;save parameter
 	call cli_sync			;rentrancy stops with sync call
-	pop dx				;we can save the flags
-	pop cli_pflag			;and other variables in the CLI
-					;data area
+	pop dx
+	pop cli_pflag
+	pop ax ! mov cs:cp_run80,al
 		; we have CLI SYNC
 		; Check for Chain
 
@@ -133,11 +146,32 @@ cli_cpy:
 
 		;parse the command
 cli_parse:
+    cmp cs:cp_run80,0 ! je cli_parse_ready
+    mov byte ptr cli_cmdtail+127,0
+cli_parse_ready:
 	call pfn ! jcxz cli_gprs
 	    mov clierr,cx
 	    jmp cli_exit
 cli_gprs:
-    ; Explicit file types bypass resident queues. Only CMD and SUB execute.
+    ; Explicit file types bypass resident queues. Native TMP also accepts CP/M-80 COM.
+if guest816
+    cmp cs:cp_run80,0 ! je cp_shell
+    cmp byte ptr cli_fcb+1,' ' ! je cp_run_bad
+    mov si,offset cli_fcb+1 ! mov cx,11
+cp_exact:
+    cmp byte ptr [si],'?' ! je cp_run_bad
+    inc si ! loop cp_exact
+    cmp word ptr cli_fcb+9,02020h ! jne cp_run_ext
+    cmp byte ptr cli_fcb+11,' ' ! je cp_run_com
+cp_run_ext:
+    cmp word ptr cli_fcb+9,04f43h ! jne cp_run_bad
+    cmp byte ptr cli_fcb+11,'M' ! jne cp_run_bad
+cp_run_com:
+    mov cs:cp_wanted,3 ! jmps cp_type_ok
+cp_run_bad:
+    jmp cp_badtype
+cp_shell:
+endif
     mov cs:cp_wanted,0
     cmp word ptr cli_fcb+9,02020h ! jne cp_typed
     cmp byte ptr cli_fcb+11,' ' ! je cp_untyped
@@ -146,6 +180,13 @@ cp_typed:
     cmp word ptr cli_fcb+9,04d43h ! jne cp_subtype
     cmp byte ptr cli_fcb+11,'D' ! je cp_type_ok
 cp_subtype:
+if native80
+    cmp word ptr cli_fcb+9,04f43h ! jne cp_check_sub
+    cmp byte ptr cli_fcb+11,'M' ! jne cp_check_sub
+    mov cs:cp_wanted,3
+    jmps cp_type_ok
+cp_check_sub:
+endif
     mov cs:cp_wanted,2
     cmp word ptr cli_fcb+9,05553h ! jne cp_badtype
     cmp byte ptr cli_fcb+11,'B' ! je cp_type_ok
@@ -282,6 +323,12 @@ cli_gpd:
     mov cs:cp_script,0
     call cli_path_open
     cmp bl,0ffh ! je cp_open_error
+if guest816
+    cmp cs:cp_type,2 ! jne cp_not_guest
+    mov bx,cli_pd ! or p_sflag[bx],psf_com80
+    jmps cli_gopen
+cp_not_guest:
+endif
     cmp cs:cp_script,0 ! je cli_gopen
     ; A script is data: retain its exact location, then load SUBMIT as CMD.
     call cp_launch_submit
@@ -609,10 +656,10 @@ shtal:
 		;of command buffer
 
 	    push ax ! sub ax,offset cli_cmdtail
-	    mov cx,128 ! sub cx,ax ! shr cx,1
+	    mov cx,128 ! sub cx,ax
 	    pop si ! mov di,offset cli_cmdtail
 	    push es ! push ds ! pop es
-	    rep movsw ! pop es
+	    rep movsb ! pop es           ; include NUL even for an odd remainder
 	    ret
 ntail:
 	mov cli_cmdtail,0
@@ -722,7 +769,8 @@ conasn:	mov cx,f_conassign ! mov dx,offset cli_acb
 ; v3 keeps the 11-byte packet: byte 10 bit 0 enables SUB, bit 1 disables DOS.
 ; Zero initialization therefore means CMD,DOS. v1/v2 updates preserve DOS mode;
 ; v2 queries return only their existing SUB bit. Native CLI ignores DOS entries.
-; Console header: low 6 bits path length, bit 7 SUB, bit 6 DOS disabled.
+; v4 adds native COM in packet bit 2. Header bits 0-4 = count, 5 = COM,
+; 6 = DOS disabled, 7 = SUB.
 setdef_ent:
     mov bx,rlr
     xor ax,ax ! mov al,p_cns[bx]
@@ -738,11 +786,20 @@ sd_console:
     mov al,2[si]
     cmp al,1 ! je sd_v1
     cmp al,2 ! je sd_extended
+if native80
+    cmp al,4 ! je sd_extended
+endif
     cmp al,3 ! jne sd_invalid
 sd_extended:
     cmp si,0fff5h ! ja sd_invalid
     cmp byte ptr 3[si],3 ! ja sd_invalid
     test byte ptr 3[si],2 ! jz sd_check_path
+if native80
+    cmp al,4 ! jne sd_old_bits
+    cmp byte ptr 10[si],7 ! jbe sd_check_path
+    jmps sd_invalid
+sd_old_bits:
+endif
     cmp byte ptr 10[si],3 ! ja sd_invalid
     cmp al,3 ! je sd_check_path
     cmp byte ptr 10[si],1 ! ja sd_invalid
@@ -768,7 +825,7 @@ sd_invalid:
 sd_validated:
     pushf ! cli
     test byte ptr 3[si],1 ! jz sd_order
-    mov al,cs:[bx] ! and al,0c0h ! or al,4[si]
+    mov al,cs:[bx] ! and al,0e0h ! or al,4[si]
     mov cs:[bx],al
     xor cx,cx ! mov cl,4[si]
     mov di,si ! add di,5
@@ -778,23 +835,36 @@ sd_publish:
     inc di ! inc bx ! loop sd_publish
     pop bx
 sd_order:
+if native80
+    test byte ptr 3[si],2 ! jz sd_query
+    cmp byte ptr 2[si],4 ! jne sd_old_order
+    and cs:byte ptr [bx],0dfh
+    test byte ptr 10[si],4 ! jz sd_old_order
+    or cs:byte ptr [bx],020h
+sd_old_order:
+endif
     test byte ptr 3[si],2 ! jz sd_query
     and cs:byte ptr [bx],07fh
     test byte ptr 10[si],1 ! jz sd_dos_order
     or cs:byte ptr [bx],080h
 sd_dos_order:
-    cmp byte ptr 2[si],3 ! jne sd_query
+    cmp byte ptr 2[si],3 ! jb sd_query
     and cs:byte ptr [bx],0bfh
     test byte ptr 10[si],2 ! jz sd_query
     or cs:byte ptr [bx],040h
 sd_query:
     cmp byte ptr 2[si],1 ! je sd_read_count
     mov al,cs:[bx] ! mov cl,7 ! shr al,cl ! mov 10[si],al
-    cmp byte ptr 2[si],3 ! jne sd_read_count
+    cmp byte ptr 2[si],3 ! jb sd_read_count
     mov al,cs:[bx] ! and al,040h ! mov cl,5 ! shr al,cl
     or 10[si],al
+if native80
+    cmp byte ptr 2[si],4 ! jne sd_read_count
+    test cs:byte ptr [bx],020h ! jz sd_read_count
+    or byte ptr 10[si],4
+endif
 sd_read_count:
-    mov al,cs:[bx] ! and al,03fh
+    mov al,cs:[bx] ! and al,01fh
     or al,al ! jnz sd_read
     mov byte ptr 4[si],1
     mov byte ptr 5[si],0ffh
@@ -835,7 +905,7 @@ cp_console:
     pushf ! cli
     mov al,cs:[bx]
     mov cs:cp_mode,al
-    and al,03fh
+    and al,01fh
     or al,al ! jz cp_default_locked
     mov cs:cp_count,al
     mov ax,cs:1[bx] ! mov cs:word ptr cp_entries,ax
@@ -890,6 +960,12 @@ cp_missing:
 cp_try_drive:
     mov cs:cp_disk,al
     mov cs:cp_type,0
+if guest816
+    cmp cs:cp_wanted,3 ! jne cp_check_type
+    mov cs:cp_type,2
+    jmps cp_try_type
+cp_check_type:
+endif
     cmp cs:cp_wanted,2 ! jne cp_try_type
     mov cs:cp_type,1
 cp_try_type:
@@ -897,6 +973,12 @@ cp_try_type:
     call cp_restore
     mov al,cs:cp_disk ! inc al ! mov cli_fcb,al
     mov word ptr cli_fcb+9,04d43h ! mov byte ptr cli_fcb+11,'D'
+if guest816
+    cmp cs:cp_type,2 ! jne cp_do_open_other
+    mov word ptr cli_fcb+9,04f43h ! mov byte ptr cli_fcb+11,'M'
+    jmps cp_do_open
+cp_do_open_other:
+endif
     cmp cs:cp_type,0 ! je cp_do_open
     mov word ptr cli_fcb+9,05553h ! mov byte ptr cli_fcb+11,'B'
 cp_do_open:
@@ -905,7 +987,9 @@ cp_do_open:
     cmp cs:cp_sys,0 ! jne cp_check_sys
     jmp cp_found
 cp_check_sys:
-    test byte ptr cli_fcb+10,080h ! jnz cp_found
+    test byte ptr cli_fcb+10,080h ! jz cp_private_file
+    jmp cp_found
+cp_private_file:
     call flclse
     mov bx,rlr
     cmp p_user[bx],0 ! je cp_type_missing
@@ -913,6 +997,12 @@ cp_check_sys:
     call cp_restore
     mov al,cs:cp_disk ! inc al ! mov cli_fcb,al
     mov word ptr cli_fcb+9,04d43h ! mov byte ptr cli_fcb+11,'D'
+if guest816
+    cmp cs:cp_type,2 ! jne cp_sys_open_other
+    mov word ptr cli_fcb+9,04f43h ! mov byte ptr cli_fcb+11,'M'
+    jmps cp_sys_open
+cp_sys_open_other:
+endif
     cmp cs:cp_type,0 ! je cp_sys_open
     mov word ptr cli_fcb+9,05553h ! mov byte ptr cli_fcb+11,'B'
 cp_sys_open:
@@ -925,6 +1015,16 @@ cp_type_fail:
     cmp bh,0 ! je cp_type_missing
     ret
 cp_type_missing:
+if native80
+    cmp cs:cp_wanted,0 ! jne cp_local_missing
+    cmp cs:cp_type,2 ! je cp_local_missing
+    cmp cs:cp_type,0 ! jne cp_next_com
+    test cs:cp_mode,080h ! jnz cp_next_sub
+cp_next_com:
+    test cs:cp_mode,020h ! jz cp_local_missing
+    mov cs:cp_type,2 ! jmp cp_try_type
+cp_next_sub:
+endif
     cmp cs:cp_type,0 ! jne cp_local_missing
     cmp cs:cp_wanted,0 ! jne cp_local_missing
     test cs:cp_mode,080h ! jz cp_local_missing
@@ -933,7 +1033,7 @@ cp_type_missing:
 cp_local_missing:
     jmp cp_missing
 cp_found:
-    cmp cs:cp_type,0 ! jne cp_sub_found
+    cmp cs:cp_type,1 ! je cp_sub_found
     ret
 cp_sub_found:
     mov cs:cp_script,1
@@ -1028,6 +1128,7 @@ cp_restore:
     pop es ! pop ds ! pop ax ! ret
 
 cp_mode db 0
+cp_run80  db 0                    ; CLI-sync protected explicit guest request
 cp_wanted db 0
 cp_sys db 0
 cp_disk db 0

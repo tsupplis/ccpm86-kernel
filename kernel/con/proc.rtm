@@ -158,7 +158,14 @@ cp_uda4:
 	mov di,u_sp			;sp->offset
 	mov ax,u_initcs
 	mov 2[di],ax			;  ->segment
+if guest816
+	pushf ! pop ax			; native MD on NEC, reserved bits on Intel
+	and ax,8000h ! or ax,0200h
+	mov 4[di],ax
+endif
+if guest816 eq 0
 	mov word ptr 4[di],0200h	;  ->flags, interrupts on
+endif
 	pop ds ! pop es			; DS=SYSDAT, ES=UDA
 
 		; put on thread list

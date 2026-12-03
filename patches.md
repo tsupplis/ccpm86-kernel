@@ -30,7 +30,7 @@ linked command with a private clock. HELP documents the same window.
   rejects oversized requests without adding per-console storage.
 - **SETDEF:** per-console paths of one to four drives, default `*`; search order
   CMD, CMD,SUB, CMD,DOS (default) or CMD,SUB,DOS. DOS expands to COM, EXE,
-  BAT in PCTMP and is ignored by native TMP. Each drive is searched in that order, followed by
+  BAT in PCTMP. Native TMP defaults to CMD and accepts CMD,COM or CMD,SUB,COM for CP/M-80 lookup. Each drive is searched in that order, followed by
   the fixed SYS-restricted system-disk fallback. Bare SETDEF displays settings,
   including Sys Disk as the last path entry. Explicit drives/extensions restrict
   lookup; explicit SUB remains available in CMD-only mode. Resident commands

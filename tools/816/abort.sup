@@ -1,0 +1,74 @@
+; Feasibility probe only. Associate the two test guests with their CCP/M
+; process descriptors. Called with interrupts disabled. No public API.
+guest_pds       dw 0,0
+
+record_guest:
+        push bx
+        push ds
+        mov ds,sysdat
+        mov bx,rlr
+        cmp cs:word ptr guest_pds,0
+        jne record_second
+        mov cs:word ptr guest_pds,bx
+        jmps record_done
+record_second:
+        cmp cs:word ptr guest_pds+2,0
+        jne record_full
+        mov cs:word ptr guest_pds+2,bx
+record_done:
+        clc
+        jmps record_return
+record_full:
+        stc
+record_return:
+        pop ds
+        pop bx
+        ret
+
+forget_guest:
+        push bx
+        push ds
+        mov ds,sysdat
+        mov bx,rlr
+        cmp cs:word ptr guest_pds,bx
+        jne forget_second
+        mov cs:word ptr guest_pds,0
+        jmps forgotten
+forget_second:
+        cmp cs:word ptr guest_pds+2,bx
+        jne ordinary_process
+        mov cs:word ptr guest_pds+2,0
+forgotten:
+        stc
+        jmps forget_return
+ordinary_process:
+        clc
+forget_return:
+        pop ds
+        pop bx
+        ret
+
+guest_terminate:
+        ; RTM has already switched to the dying process's UDA stack. Its
+        ; original BRKEM frame and its application memory are unnecessary.
+        call forget_guest
+        jnc cleanup_done
+        dec cs:byte ptr live_guests
+        jnz cleanup_done
+        push ax
+        pushf
+        push cs
+        mov ax,offset back_native
+        push ax
+        mov ax,2
+        push ax
+        push cs
+        mov ax,offset close_session
+        push ax
+        iret
+close_session:
+        db 0edh,0fdh            ; 8080 RETEM from resident code
+back_native:
+        pop ax
+cleanup_done:
+        iret

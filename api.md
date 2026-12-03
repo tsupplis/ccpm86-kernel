@@ -394,7 +394,8 @@ Sources: [console sources](kernel/con/xios/README.md),
 | E6 | 230 | FAT file attributes (CDOS project API) | SUP | Not implemented; illegal, error 2. Shared SET rejects HIDDEN on CP/M media before calling it | — |
 | E7–EF | 231–239 | Unassigned | SUP | Illegal; error 2 | — |
 | F0 | 240 | Per-console command search path/order | SUP | Project-only SETDEF extension; matching kernel/callers required | NEW (implemented) |
-| F1–FF | 241–255 | Unassigned | SUP | Illegal; error 2 | — |
+| F1 | 241 | Launch a CP/M-80 COM | SUP | Explicit launch in both personalities | NEW (implemented) |
+| F2–FF | 242–255 | Unassigned | SUP | Illegal; error 2 | — |
 
 ## INT E0h / CL=32h (50 decimal) — direct BIOS gateway
 
@@ -414,20 +415,49 @@ Packet at DS:DX: byte selector, word CX argument, word DX argument.
 
 | Origin | Availability |
 | --- | --- |
-| Defined by this project; not an original Digital Research API | Both current builds; packet versions 1–3 are project-defined |
+| Defined by this project; not an original Digital Research API | Versions 1–3 in both builds, version 4 in native TMP |
 | Number assignment | F0h/240 is project-local, unused in the reviewed MP/M/CDOS tables; no universal reservation claimed |
 | Previous number | A5h/165 removed: reserved for later DR AUX attach. Old SETDEF/PCTMP binaries must be rebuilt; no alias |
 
 | Offset | Size | Meaning |
 | --- | --- | --- |
 | 0 | Word | Signature 4453h (`SD`) |
-| 2 | Byte | Version: 1, 2 or 3 |
+| 2 | Byte | Packet version (1–4) |
 | 3 | Byte | Operation: 0=query, 1=set path, 2=set order, 3=set both; v1 accepts 0/1 |
 | 4 | Byte | Path length: 1–4 |
 | 5–8 | 4 bytes | Drives 00h–0Fh; FFh=current drive |
 | 9 | Byte | Returned system drive |
-| 10 | Byte | v2: SUB bit 0; v3: SUB bit 0, disable DOS bit 1; absent in v1 |
+| 10 | Byte | Bit 0 enables SUB (v2+), bit 1 disables DOS (v3+), bit 2 enables CP/M-80 COM (v4). Absent in v1 |
 | Return | AX/BX, CX | Success 0; invalid packet FFFFh with error; native TMP ignores DOS selection |
+
+## INT E0h / CL=F1h — launch a CP/M-80 program
+
+`RUN80.CMD` uses this project extension in either personality. Set CH to zero.
+DS:DX points to a 130-byte CLI control block wholly inside the caller’s segment.
+Set byte 0 to zero. Bytes 1–129 hold a NUL-terminated command line of up to
+127 characters: `[d:]name[.COM] [arguments]`. Supply an exact filename.
+SUP searches the console’s configured drives for COM, builds the guest’s FCBs
+and command tail, creates a process and assigns it the console.
+
+AX and BX return zero on success or FFFFh on failure with the error in CX.
+Common errors include 3 (memory), 25 (invalid type), 30 (open failed),
+45 (NEC V20/V30 required) and 46 (empty or oversized COM).
+An older CCP/M kernel returns error 2 for the unknown function.
+
+## CP/M-80 guest interface
+
+The compatibility target is CP/M 2.2 on the 8080. CP/M 3-specific services are deferred.
+
+| Interface | Contract |
+| --- | --- |
+| Launch | Native CLI and CHAIN accept an explicit `.COM`. SETDEF v4 bit 2 enables bare-name lookup after CMD and optional SUB on each drive. |
+| Capability (kernel internal) | `SYSDAT:009Eh` (`guest_cpu`) is a project assignment of an existing reserved byte. Reusing it preserves all following offsets. SUP probes the CPU once before XIOS initialization in both builds. Zero means unavailable, one means NEC V20/V30 emulation available. The loader checks it before allocation. XIOS and TMP/PCTMP read it for their banners. Applications use F1h and its return code. |
+| CPU and memory | NEC V20/V30, 8080 instruction set. Each process owns a 64 KiB segment and a separate 512-byte native interrupt stack. The loader accepts 1–496 records at 0100h through F8FFh. |
+| Page zero | Warm boot at 0000h, BDOS at 0005h, default FCBs at 005Ch and 006Ch, counted uppercase command tail and initial DMA at 0080h. |
+| BDOS | CALL 5 with C=function and DE=parameter. Functions 0–37 and 40 use CCP/M services or guest-side adaptations. Version reports 22h. DPB and allocation-vector queries return near pointers to copies inside the guest. |
+| BIOS | Warm boot, console and character-device entry points. File access goes through BDOS. Disk selection returns zero and sector reads/writes return failure. |
+| Scheduling | Timer interrupts can preempt an interrupt-enabled guest. Each guest owns its files, DMA and console through its CCP/M process. Normal exit, warm boot and external ABORT release ownership. |
+| Private vectors | SUP saves E8h/E9h on first entry and restores them on final exit. These vectors and the NEC emulation-mode latch must be available to SUP throughout the shared session. |
 
 ## Native XIOS — floppy maintenance extensions
 

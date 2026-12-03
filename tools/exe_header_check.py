@@ -34,7 +34,12 @@ def check(start):
         twist=str(ROOT/'tools/cpm86twist.py')
         shutil.copyfile(MEDIA/(SYSTEM+'.img'),folder/(SYSTEM+'.img'))
         logical=folder/'logical.img'
-        run('python3',twist,'untwist',str(MEDIA/(SYSTEM+'base.img')),str(logical))
+        if CDOS:
+            run('python3',twist,'untwist',str(MEDIA/(SYSTEM+'base.img')),str(logical))
+        else:
+            run('python3',str(ROOT/'tools/mk320.py'),str(logical),'--format','ccpm86-320',
+                '--boot','../commands/dskmaint/bootsect.bin','--loader','../commands/dskmaint/loader.bin',
+                '--label','CCPM86  31')
         assert logical.exists(), ('twist output missing',list(folder.iterdir()))
         for local,(header_bytes,image_bytes,kind) in enumerate(cases):
             number=start+local
@@ -62,6 +67,7 @@ def check(start):
         run('cpmcp','-f','ccpm86-320',str(logical),str(com),'0:control.com')
         run('python3',twist,'twist',str(logical),str(folder/'fixtures.img'))
         cfg=(MEDIA/(SYSTEM+'.cfg')).read_text()
+        cfg=cfg.replace('"rom"', f'"{MEDIA / "rom"}"')
         cfg=cfg.replace('driver = "sdl"','driver = "null"')
         cfg=cfg.replace('driver      = "sdl:lowpass=5000"','driver      = "null"')
         cfg=cfg.replace(TOOLS+'.img','fixtures.img')

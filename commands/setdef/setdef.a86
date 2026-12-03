@@ -37,7 +37,15 @@ entry:
 	push	bx
 	popf
 	cld
+	; v4 is offered by the native TMP kernel. Older and PC-MODE builds use v3.
+	mov	cl,f_search_settings
+	mov	dx,offset packet
+	int	byte ptr os_interrupt
+	or	bx,bx
+	jz	api_ready
+	mov	packet_version,3
 	call	search_api
+api_ready:
 	mov	si,081h
 	xor	ax,ax
 	mov	al,command_length
@@ -115,6 +123,8 @@ parse_order:
 	jne	invalid_order
 	call	skip_spaces
 	call	read_uppercase
+	cmp	al,'C'
+	je	order_com
 	cmp	al,'D'
 	je	order_dos
 	cmp	al,'S'
@@ -131,6 +141,8 @@ parse_order:
 	jne	invalid_order
 	call	skip_spaces
 	call	read_uppercase
+	cmp	al,'C'
+	je	order_com
 	cmp	al,'D'
 	jne	invalid_order
 order_dos:
@@ -138,6 +150,15 @@ order_dos:
 	mov	bx,offset dos_text
 	call	match_keyword
 	and	type_order,0fdh
+	jmps	order_end
+order_com:
+	cmp	packet_version,4
+	jne	invalid_order
+	dec	si
+	mov	bx,offset com_text
+	call	match_keyword
+	or	type_order,4
+order_end:
 	call	skip_spaces
 	call	read_uppercase
 	cmp	al,')'
@@ -177,7 +198,7 @@ search_api:
 	jb	not_supported
 	cmp	entry_count,4
 	ja	not_supported
-	cmp	type_order,3
+	cmp	type_order,7
 	ja	not_supported
 	ret
 not_supported:
@@ -269,6 +290,14 @@ display_entry_done:
 	mov	dx,offset sub_message
 	call	write_string
 display_dos:
+	cmp	packet_version,4
+	jne	show_dos
+	test	type_order,4
+	jz	end_settings
+	mov	dx,offset com_message
+	call	write_string
+	jmps	end_settings
+show_dos:
 	test	type_order,2
 	jnz	end_settings
 	mov	dx,offset dos_message
@@ -319,6 +348,7 @@ write_character:
 ;-----------------------------------------------------------------------------
 order_prefix			db	'[ORDER=(CMD',0
 sub_text			db	'SUB',0
+com_text db 'COM',0
 dos_text			db	'DOS',0
 
 ;-----------------------------------------------------------------------------
@@ -328,7 +358,8 @@ dos_text			db	'DOS',0
 	org	080h
 command_length			rb	1
 	org	100h
-packet				db	'SD',3
+packet				db	'SD'
+packet_version db 4
 operation			db	0
 entry_count			db	0
 entries				db	0,0,0,0
@@ -345,13 +376,14 @@ default_text			db	'Default$'
 newline				db	13,10,'$'
 type_message			db	'Search Order         - CMD$'
 sub_message			db	', SUB$'
+com_message db ', COM$'
 dos_message			db	', DOS$'
 system_text			db	'Sys Disk ($'
 system_end			db	':)',13,10,'$'
-usage				db	'Usage: SETDEF [drive-list] [ORDER=(CMD[,SUB][,DOS])]',13,10
+usage				db	'Usage: SETDEF [drive-list] [ORDER=(CMD[,SUB][,DOS|,COM])]',13,10
 	db	'DOS searches COM, EXE, BAT in that fixed order.',13,10
 	db	'Drive list: up to four entries, for example *,A:,C:',13,10
-	db	'SETDEF displays settings. CMD,DOS is the default.',13,10,'$'
+	db	'Defaults: CMD in native TMP, CMD,DOS in PC-MODE.',13,10,'$'
 unavailable			db	'SETDEF requires a kernel with v3 command search support.',13,10,'$'
 	rb	128
 stack_top			equ	offset $
