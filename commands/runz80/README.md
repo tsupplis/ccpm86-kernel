@@ -15,7 +15,6 @@ and native stack are outside this group.
 | Source | Responsibility |
 | --- | --- |
 | `zcore.asm` | 8086 instruction interpreter and process-private Z80 registers |
-| `z80.c`, `z80.h` | C reference for instruction-level regression tests |
 | `cmdtail.c` | Counted command tail and default FCBs at 005Ch and 006Ch |
 | `runz80.c` | Filename, binary image loading and guest execution loop |
 | `guest.c` | EXTRA group access, page zero, console and FCB services, DMA ownership |
@@ -47,7 +46,9 @@ Pass optional guest programs through `TEST_ARGS`:
   that it replaces an existing HEX file with the expected object code.
 
 Run `make -C commands/runz80 check-cpu` for 12,896 single-instruction
-comparisons against the C reference. The cases cover all seven opcode
+comparisons against the archived CCP/M C core (commit `b2cf11c`). Source archives and
+shallow clones can set `Z80_REF` to a directory containing that revision’s `z80.c` and
+`z80.h`. The cases cover all seven opcode
 families, register and memory results, flags, and address wraparound.
 
 The long PCE regressions run Frank Cringle’s original exerciser images
@@ -69,6 +70,6 @@ RAM. The C bridge accesses the public register prefix at BDOS and BIOS gates.
 The guest and interpreter use separate stacks. RUNZ80 models a CP/M
 application CPU without virtual interrupts or instruction-cycle accounting.
 
-The C reference is adapted from Nicolas Allemand’s
+The assembly core was translated from the CCP/M port of Nicolas Allemand’s
 [superzazu/z80 at d64fe10](https://github.com/superzazu/z80/tree/d64fe10a2274e5e40019b1086bf7d8990cbc5f23).
 Its original notice is in [LICENSE.md](LICENSE.md).

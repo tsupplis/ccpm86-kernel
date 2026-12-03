@@ -2,7 +2,7 @@
 ; DS addresses the fixed, process-private state. ES addresses guest RAM;
 ; SI is the guest PC. DI selects the active HL, IX or IY pair.
 ; The native stack is used only for interpreter calls and temporaries.
-; Instruction semantics follow the C reference in z80.c (see LICENSE.md).
+; Translated from the CCP/M port of superzazu/z80 (see LICENSE.md).
 ;
 ; The public state prefix matches guest_cpu_t in guest.h. Each adjacent
 ; low/high pair is also accessible as a word. Remaining fields are private.
