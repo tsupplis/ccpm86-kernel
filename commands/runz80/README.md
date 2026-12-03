@@ -51,6 +51,13 @@ shallow clones can set `Z80_REF` to a directory containing that revision’s `z8
 `z80.h`. The cases cover all seven opcode
 families, register and memory results, flags, and address wraparound.
 
+For the full ZEX instruction vectors, run the following with Frank Cringle’s
+pinned exerciser images. The release CPU executes the original Z80 register
+setup, instruction and state capture. An 8086 test driver enumerates the
+vectors and compares each group with its original expected CRC.
+
+    make -C commands/runz80 check-zex-vectors ZEX_DIR=/path/to/roms
+
 The long PCE regressions run Frank Cringle’s original exerciser images
 against the packaged RUNZ80. Set `ZEX_DIR` to the directory containing
 the two upstream `.cim` files.

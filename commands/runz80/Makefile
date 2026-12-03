@@ -25,7 +25,7 @@ check-live: all
 	python3 -B tests/live.py --pce "$(PCE)" $(TEST_ARGS)
 
 clean:
-	rm -f $(OBJS) runz80.cmd tests/opcheck.o tests/oracle.o tests/step.o tests/opcheck.cmd
+	rm -f $(OBJS) runz80.cmd tests/zexvec.cmd
 
 .PHONY: check-cpu
 check-cpu:
@@ -37,3 +37,13 @@ ZEX_TIMEOUT ?= 86400
 check-zex: check-zexdoc check-zexall
 check-zexdoc check-zexall: check-%: runz80.cmd
 	python3 -B tests/zex.py $* "$(ZEX_DIR)/$*.cim" --pce "$(PCE)" --timeout "$(ZEX_TIMEOUT)"
+
+# Run all original instruction vectors and expected CRCs with the release core.
+tests/zexvec.cmd: tests/zexvec.c guest.h zcore.o
+	$(CC) $(CFLAGS) -o $@ $< zcore.o
+	cmdmod -t EXTRA -n 10000 -m 10000 $@ 2
+
+.PHONY: check-zex-vectors
+check-zex-vectors: tests/zexvec.cmd
+	python3 -B tests/zex.py zexdoc "$(ZEX_DIR)/zexdoc.cim" --vectors $<
+	python3 -B tests/zex.py zexall "$(ZEX_DIR)/zexall.cim" --vectors $<

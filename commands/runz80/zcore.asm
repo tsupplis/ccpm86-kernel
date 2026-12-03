@@ -1,6 +1,7 @@
 ; RUNZ80 - Z80 instruction interpreter for 8086/8088 hosts.
 ; DS addresses the fixed, process-private state. ES addresses guest RAM;
-; SI is the guest PC. DI selects the active HL, IX or IY pair.
+; SI is the guest PC. BP holds the low seven refresh-counter bits.
+; DI selects the active HL, IX or IY pair.
 ; The native stack is used only for interpreter calls and temporaries.
 ; Translated from the CCP/M port of superzazu/z80 (see LICENSE.md).
 ;
@@ -30,17 +31,23 @@ zwz     dw      0               ; internal address used by BIT (HL)
 zi      db      0
 zr      db      0               ; bit 7 is independent of the refresh count
 ziff    db      0               ; RUNZ80 supplies no virtual interrupts
+zr_top  db      0               ; bit 7 last written by LD R,A
 dataseg ends
 
 codeseg segment para public 'code'
         assume cs:codeseg,ds:dataseg
         public  z80_run_
 z80_run_ proc near
+        push    bp
         push    si
         push    di
         push    es
         mov     si,zpc
         mov     es,zseg
+        mov     al,zr
+        mov     bp,ax           ; only the low seven bits count
+        and     al,80h
+        mov     zr_top,al
         jmp     fetch           ; resume by executing the opcode at a serviced gate
 boundary:
         ifdef   SINGLE
@@ -57,9 +64,14 @@ service:
         xor     ax,ax
 leave_cpu:
         mov     zpc,si
+        mov     dx,bp
+        and     dl,7fh
+        or      dl,zr_top
+        mov     zr,dl
         pop     es
         pop     di
         pop     si
+        pop     bp
         ret
 halt_cpu:
         mov     ax,1
@@ -68,12 +80,8 @@ halt_cpu:
 fetch:
         mov     di,offset zl
 prefix_fetch:
-        ; Restore bit 7 when the low seven refresh bits wrap.
-        inc     zr
-        test    zr,7fh
-        jnz     fetch_byte
-        xor     zr,80h
-fetch_byte:
+        ; Only the low seven bits count fetches. Recombine bit 7 on read or exit.
+        inc     bp
         mov     dl,es:[si]
         inc     si
         xor     bh,bh
@@ -108,10 +116,6 @@ fetch16:
         mov     ah,es:[si]
         inc     si
         ret
-push16:
-        sub     zsp,2
-        mov     bx,zsp
-        jmp     write16
 pop16:
         mov     bx,zsp
         add     zsp,2
@@ -265,6 +269,22 @@ logic_flags:
         mov     zf8,ah
         ret
 
+; These opcodes identify both operands directly in the dispatch table.
+or_a:
+        mov     al,za
+        xor     dh,dh
+        call    logic_flags
+        jmp     boundary
+cp_imm:
+        mov     cl,es:[si]
+        inc     si
+        mov     al,za
+        jmp     op_cp
+load_a_mem:
+        call    indirect        ; (HL) or the signed IX/IY displacement
+        mov     al,es:[bx]
+        mov     za,al
+        jmp     boundary
 alu_reg:
         call    source8
         jmp     alu_select
@@ -403,11 +423,8 @@ call_abs:
         call    fetch16
 call_ax:
         mov     zwz,ax
-        mov     cx,ax
-        mov     ax,si
-        call    push16
-        mov     si,cx
-        jmp     boundary
+        xchg    ax,si           ; branch to the target and push the return PC
+        jmp     push_word
 restart:
         mov     al,dl
         and     ax,38h
@@ -418,9 +435,20 @@ ret_cond:
 ret_guest:
         call    pop16
         jmp     jump_ax
-jr_cond:
-        sub     dl,20h          ; NZ,Z,NC,C become condition indices 0..3
-        call    condition
+jr_nz:
+        test    zf8,40h
+        jz      jr_take
+        jmp     jr_skip
+jr_z:
+        test    zf8,40h
+        jnz     jr_take
+        jmp     jr_skip
+jr_nc:
+        test    zf8,1
+        jz      jr_take
+        jmp     jr_skip
+jr_c:
+        test    zf8,1
         jnz     jr_take
 jr_skip:
         inc     si
@@ -441,23 +469,42 @@ relative_jump:
         cbw
         add     si,ax
         ret
-push_pair:
-        call    stackpair
-        mov     ax,[bx]
-        call    push16
+push_bc:
+        mov     ax,word ptr zc
+        jmp     push_word
+push_de:
+        mov     ax,word ptr ze
+        jmp     push_word
+push_af:
+        mov     ax,word ptr zf8
+        jmp     push_word
+push_hl:
+        mov     ax,[di]         ; also covers IX and IY
+push_word:
+        sub     zsp,2
+        mov     bx,zsp
+        mov     es:[bx],al
+        inc     bx              ; wrap the high byte inside guest RAM
+        mov     es:[bx],ah
         jmp     boundary
-pop_pair:
+pop_bc:
+        mov     di,offset zc
+        jmp     pop_word
+pop_de:
+        mov     di,offset ze
+        jmp     pop_word
+pop_af:
+        mov     di,offset zf8
+pop_word:
         call    pop16
-        call    stackpair
-        mov     [bx],ax
+        mov     [di],ax
         jmp     boundary
-stackpair:
-        call    pairptr
-        cmp     bx,offset zsp
-        jne     stackpair_done
-        mov     bx,offset zf8
-stackpair_done:
-        ret
+inc_hl:
+        inc     word ptr [di]
+        jmp     boundary
+dec_hl:
+        dec     word ptr [di]
+        jmp     boundary
 
 ; Absolute and indirect loads. WZ follows the Z80's address latch.
 store_a_bc:
@@ -712,7 +759,7 @@ output_imm:
 cb_prefix:
         cmp     di,offset zl
         jne     cb_index
-        call    refresh
+        inc     bp
         mov     dl,es:[si]
         inc     si
         mov     bl,dl
@@ -829,18 +876,10 @@ cb_store_reg:
         mov     [bx],al
 cb_done:
         jmp     boundary
-refresh:
-        inc     zr
-        test    zr,7fh
-        jnz     refresh_done
-        xor     zr,80h
-refresh_done:
-        ret
-
 ; ED instructions ignore an earlier DD/FD. Port reads return FFh,
 ; port writes are discarded, as on the original RUNZ80 virtual machine.
 ed_prefix:
-        call    refresh
+        inc     bp
         mov     di,offset zl
         mov     dl,es:[si]
         inc     si
@@ -885,13 +924,17 @@ ld_i_a:
         jmp     boundary
 ld_r_a:
         mov     al,za
-        mov     zr,al
+        mov     bp,ax
+        and     al,80h
+        mov     zr_top,al
         jmp     boundary
 ld_a_i:
         mov     al,zi
         jmp     special_to_a
 ld_a_r:
-        mov     al,zr
+        mov     ax,bp
+        and     al,7fh
+        or      al,zr_top
 special_to_a:
         mov     za,al
         or      al,al
@@ -1082,13 +1125,13 @@ optable equ this word
         dw      incdec,incdec,ld_imm8,rotate_a    ; 14-17
         dw      jr_abs,add_pair,load_a_de,dec_pair    ; 18-1B
         dw      incdec,incdec,ld_imm8,rotate_a    ; 1C-1F
-        dw      jr_cond,ld_pair,store_hl_abs,inc_pair    ; 20-23
+        dw      jr_nz,ld_pair,store_hl_abs,inc_hl    ; 20-23
         dw      incdec,incdec,ld_imm8,daa_guest    ; 24-27
-        dw      jr_cond,add_pair,load_hl_abs,dec_pair    ; 28-2B
+        dw      jr_z,add_pair,load_hl_abs,dec_hl    ; 28-2B
         dw      incdec,incdec,ld_imm8,complement    ; 2C-2F
-        dw      jr_cond,ld_pair,store_a_abs,inc_pair    ; 30-33
+        dw      jr_nc,ld_pair,store_a_abs,inc_pair    ; 30-33
         dw      incdec,incdec,ld_imm8,scf_guest    ; 34-37
-        dw      jr_cond,add_pair,load_a_abs,dec_pair    ; 38-3B
+        dw      jr_c,add_pair,load_a_abs,dec_pair    ; 38-3B
         dw      incdec,incdec,ld_imm8,ccf_guest    ; 3C-3F
         dw      ld_reg,ld_reg,ld_reg,ld_reg    ; 40-43
         dw      ld_reg,ld_reg,ld_reg,ld_reg    ; 44-47
@@ -1105,7 +1148,7 @@ optable equ this word
         dw      ld_reg,ld_reg,ld_reg,ld_reg    ; 70-73
         dw      ld_reg,ld_reg,halt_cpu,ld_reg    ; 74-77
         dw      ld_reg,ld_reg,ld_reg,ld_reg    ; 78-7B
-        dw      ld_reg,ld_reg,ld_reg,ld_reg    ; 7C-7F
+        dw      ld_reg,ld_reg,load_a_mem,ld_reg    ; 7C-7F
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; 80-83
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; 84-87
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; 88-8B
@@ -1119,25 +1162,25 @@ optable equ this word
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; A8-AB
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; AC-AF
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; B0-B3
-        dw      alu_reg,alu_reg,alu_reg,alu_reg    ; B4-B7
+        dw      alu_reg,alu_reg,alu_reg,or_a    ; B4-B7
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; B8-BB
         dw      alu_reg,alu_reg,alu_reg,alu_reg    ; BC-BF
-        dw      ret_cond,pop_pair,jp_cond,jp_abs    ; C0-C3
-        dw      call_cond,push_pair,alu_imm,restart    ; C4-C7
+        dw      ret_cond,pop_bc,jp_cond,jp_abs    ; C0-C3
+        dw      call_cond,push_bc,alu_imm,restart    ; C4-C7
         dw      ret_cond,ret_guest,jp_cond,cb_prefix    ; C8-CB
         dw      call_cond,call_abs,alu_imm,restart    ; CC-CF
-        dw      ret_cond,pop_pair,jp_cond,output_imm    ; D0-D3
-        dw      call_cond,push_pair,alu_imm,restart    ; D4-D7
+        dw      ret_cond,pop_de,jp_cond,output_imm    ; D0-D3
+        dw      call_cond,push_de,alu_imm,restart    ; D4-D7
         dw      ret_cond,exchange_bank,jp_cond,input_imm    ; D8-DB
         dw      call_cond,use_ix,alu_imm,restart    ; DC-DF
-        dw      ret_cond,pop_pair,jp_cond,exchange_stack    ; E0-E3
-        dw      call_cond,push_pair,alu_imm,restart    ; E4-E7
+        dw      ret_cond,pop_word,jp_cond,exchange_stack    ; E0-E3
+        dw      call_cond,push_hl,alu_imm,restart    ; E4-E7
         dw      ret_cond,jp_pair,jp_cond,exchange_de_hl    ; E8-EB
         dw      call_cond,ed_prefix,alu_imm,restart    ; EC-EF
-        dw      ret_cond,pop_pair,jp_cond,disable_int    ; F0-F3
-        dw      call_cond,push_pair,alu_imm,restart    ; F4-F7
+        dw      ret_cond,pop_af,jp_cond,disable_int    ; F0-F3
+        dw      call_cond,push_af,alu_imm,restart    ; F4-F7
         dw      ret_cond,ld_sp_hl,jp_cond,enable_int    ; F8-FB
-        dw      call_cond,use_iy,alu_imm,restart    ; FC-FF
+        dw      call_cond,use_iy,cp_imm,restart    ; FC-FF
 
 ; Opcode ranges are shown in hexadecimal, four entries per row.
 edtable equ this word

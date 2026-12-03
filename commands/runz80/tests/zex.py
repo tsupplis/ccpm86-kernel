@@ -71,6 +71,7 @@ def main():
     parser.add_argument("suite", choices=IMAGES)
     parser.add_argument("image", type=Path)
     parser.add_argument("--timeout", type=int, default=86400, help="wall-clock seconds")
+    parser.add_argument("--vectors", type=Path, help="native vector runner linked with the release core")
     parser.add_argument("--pce", default="pce-ibmpc")
     args = parser.parse_args()
     image = args.image.resolve()
@@ -83,6 +84,18 @@ def main():
     scratch = ROOT / "local"
     scratch.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+        if args.vectors:
+            work = Path(tmp)
+            shutil.copyfile(image, work / image.name)
+            result = subprocess.run(["emu2", "-c", "8088", args.vectors.resolve(), image.name],
+                                    cwd=work, check=True, capture_output=True, text=True,
+                                    timeout=args.timeout)
+            print(result.stdout, end="")
+            passed = {line[:30] for line in result.stdout.splitlines()
+                      if line[30:].startswith("  OK  ")}
+            if passed != groups or "67/67 CRC groups passed" not in result.stdout.splitlines():
+                raise SystemExit(f"{args.suite} missing CRC passes: {sorted(groups - passed)}")
+            return
         exercise(Path(tmp), args.pce, args.suite, image, groups, args.timeout)
     print(f"PASS {args.suite}: all 67 CRC groups and guest completion")
 
