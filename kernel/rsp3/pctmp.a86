@@ -76,6 +76,7 @@ command_sent			equ	offset command_sent_image
 sd_supervisor_segment		equ	0040h
 sd_system_disk			equ	004bh
 sd_running_process		equ	0068h
+sd_guest_count		equ	009ch		; SUP owns E8h/E9h while nonzero
 sd_guest80               equ     009eh
 sd_banner_offset		equ	0078h
 pd_console_number		equ	0020h
@@ -5902,16 +5903,25 @@ dos_fn_set_vector:
 	shl	ax,1
 	shl	ax,1
 	mov	di,ax
-	xor	ax,ax
-	mov	es,ax
 	push	ds
-	lds	ax,dword ptr .bios_frame_dx
 	pushf
 	cli
+	cmp	di,0e8h*4
+	jb	dos_vector_write
+	cmp	di,0e9h*4
+	ja	dos_vector_write
+	mov	es,cs:word ptr shared_sysdat_segment
+	cmp	es:word ptr .sd_guest_count,0
+	jne	dos_vector_done
+dos_vector_write:
+	xor	ax,ax
+	mov	es,ax
+	lds	ax,dword ptr .bios_frame_dx
 	cld
 	stosw
 	mov	ax,ds
 	stosw
+dos_vector_done:
 	popf
 	pop	ds
 	ret

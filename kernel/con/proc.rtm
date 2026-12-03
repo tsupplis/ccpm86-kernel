@@ -42,6 +42,9 @@ cp_gpd:
 	push dx ! push si
 		; init uda fields
 cp_uda:
+if guest816
+	and p_sflag[si],not psf_live80	; only guest_start acquires a session
+endif
 		;set Parent
 
 	mov bx,rlr

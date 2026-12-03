@@ -21,6 +21,12 @@ Both personalities exercise the packaged RUN80 command. Use `--pcmode` to
 check PC-MODE banners, DOS lookup and, on NEC CPUs, a DOS COM on another
 console while a CP/M-80 guest is active.
 
+The production runs also check that a busy console rejects F1h before a child
+appears. Native CHAIN keeps the caller’s UDA on early refusal and retires it
+on a late allocation failure. On NEC, the BIOS test polls twice, reads one
+key without echo and writes through CONOUT. A DOS command checks that AH=25h
+can install and remove E8h/E9h hooks only outside an active guest session.
+
 ## Physical acceptance on the production image
 
 The `--hardware-media` run saves two fresh 320 KiB images in

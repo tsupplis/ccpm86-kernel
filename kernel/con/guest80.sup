@@ -1,4 +1,4 @@
-; Native TMP CP/M-80 process support, NEC V20/V30.
+; CP/M-80 process support for both personalities, NEC V20/V30.
 ; The TPA and native interrupt stack are process allocations. SUP shares
 ; one BRKEM session across runnable and blocked guests until RTM terminates
 ; the final owner. Ordinary IRQs use the existing RTM register save paths.
@@ -10,7 +10,6 @@ vec_enter       equ 0e8h
 vec_call        equ 0e9h
 
 guest_records   dw 0                    ; serialized by MXLoad
-guest_count     dw 0                    ; updated with interrupts masked
 saved_vectors   rw 4
 
 guest_detect:
@@ -41,9 +40,8 @@ guest_start:
         mov cl,al
         cli
         push ds ! mov ds,sysdat ! mov bx,rlr
-        or p_sflag[bx],psf_live80 ! pop ds
-        inc cs:word ptr guest_count
-        cmp cs:word ptr guest_count,1 ! jne guest_join
+        or p_sflag[bx],psf_live80
+        inc guest_count ! cmp guest_count,1 ! pop ds ! jne guest_join
         xor ax,ax ! mov es,ax
         mov di,vec_enter*4 ! mov si,offset saved_vectors ! mov bx,4
 save_vec:
@@ -67,7 +65,7 @@ guest_retire:
         pushf ! cli ! push bx
         mov bx,rlr ! test p_sflag[bx],psf_live80 ! jz retire_done
         and p_sflag[bx],not psf_live80
-        dec cs:word ptr guest_count ! jnz retire_done
+        dec guest_count ! jnz retire_done
         push ax ! push cx ! push es ! push di ! push si
         xor ax,ax ! mov es,ax ! mov di,vec_enter*4
         mov si,offset saved_vectors ! mov cx,4
@@ -85,7 +83,12 @@ retire_done:
 
 guest_bdos:
         sti ! cld
-        push bp ! push ds ! push es ! push dx ! push cx
+        push bp ! mov bp,sp
+        cmp word ptr 2[bp],guest_top+(offset biosret80-offset image80)
+        jne bdos_entry80
+        jmp bios_entry80
+bdos_entry80:
+        push ds ! push es ! push dx ! push cx
         xor ch,ch
         cmp cl,12 ! je version80
         cmp cl,7 ! je get_iobyte
@@ -139,6 +142,35 @@ value80:
 guest_result:
         mov ch,bh ! pop dx ! pop es ! pop ds ! pop bp ! iret
 
+; BIOS character calls use the native function 50 packet on this process's
+; interrupt stack. Only the four selectors below can reach that gateway.
+bios_entry80:
+        push bx ! push cx ! push dx ! push ds ! push es
+        cmp al,15 ! je bios_list_status
+        cmp al,2 ! jb bios_unavailable
+        cmp al,4 ! ja bios_unavailable
+        xor dx,dx ! jmps bios_packet
+bios_list_status:
+        ; Polling LISTST must never acquire a printer. Sample its owner;
+        ; the normal LIST call handles attachment if the guest writes.
+        mov ds,sysdat ! mov bx,rlr
+        xor ax,ax ! mov al,p_lst[bx] ! cmp al,nlstdev ! jae bios_unavailable
+        mov dx,ax ! mov cl,lcblen ! mul cl
+        mov bx,lcb ! add bx,ax ! mov ax,c_attach[bx]
+        or ax,ax ! jz bios_list_ready
+        cmp ax,rlr ! jne bios_unavailable
+bios_list_ready:
+        mov al,15
+bios_packet:
+        push dx ! push cx ! mov ah,al ! push ax
+        push ss ! pop ds ! mov dx,sp ! inc dx
+        mov cl,50 ! int 0e0h
+        add sp,6 ! jmps bios_done
+bios_unavailable:
+        xor ax,ax
+bios_done:
+        pop es ! pop ds ! pop dx ! pop cx ! pop bx ! pop bp ! iret
+
 ; Copied into the high end of each TPA. Page zero points at the BDOS entry
 ; and BIOS warm boot jump. Disk BIOS requests report failure. File I/O is
 ; mediated by CCP/M BDOS, which owns drives, buffers and file locks.
@@ -167,11 +199,11 @@ bios80:
 boot80:
         db 0eh,0,0c3h ! dw guest_top
 status80:
-        db 0eh,11,0c3h ! dw guest_top
+        db 03eh,2,0c3h ! dw guest_top+(offset bioscall80-offset image80)
 input80:
-        db 01eh,0fdh,0eh,6,0c3h ! dw guest_top
+        db 03eh,3,0c3h ! dw guest_top+(offset bioscall80-offset image80)
 output80:
-        db 059h,0eh,2,0c3h ! dw guest_top
+        db 03eh,4,0c3h ! dw guest_top+(offset bioscall80-offset image80)
 list80:
         db 059h,0eh,5,0c3h ! dw guest_top
 punch80:
@@ -185,5 +217,9 @@ null80:
 error80:
         db 03eh,1,0c9h
 idle80:
-        db 03eh,0ffh,0c9h
+        db 03eh,15                     ; MVI A,LISTST
+bioscall80:
+        db 0edh,0edh,vec_call          ; CALLN on the same resident gate
+biosret80:
+        db 0c9h
 end80:

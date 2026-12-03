@@ -1,0 +1,52 @@
+; Run on console 0 while another process owns console 1. F1h must
+; reject the request before publishing its child. Restore our console
+; before reporting the result.
+        cseg
+        org     0
+        mov     dl,1
+        mov     cl,148
+        int     0e0h
+        mov     dx,offset packet
+        mov     cl,241
+        int     0e0h
+        push    ax
+        push    cx
+        xor     dx,dx
+        mov     cl,148
+        int     0e0h
+        pop     cx
+        pop     ax
+        mov     dx,offset error
+        inc     ax
+        jnz     report
+        cmp     cx,32
+        jne     report
+        ; A.COM waits for a key. Even if the old launcher returned 32
+        ; after creating it, its process would still be on the thread.
+        mov     cl,154
+        int     0e0h
+        mov     si,es:word ptr .072h    ; SYSDAT thread root
+threads:
+        or      si,si
+        jz      passed
+        cmp     es:word ptr 8[si],2041h ; PD name starts with "A "
+        je      rejected
+        mov     si,es:2[si]
+        jmps    threads
+rejected:
+        mov     dx,offset error
+        jmps    report
+passed:
+        mov     dx,offset ok
+report: mov     cl,9
+        int     0e0h
+        xor     dx,dx
+        xor     cx,cx
+        int     0e0h
+        dseg
+        org     100h
+packet  db      0,'B:A.COM',0
+        rb      121
+ok      db      'CONSOLE BUSY REJECTED',13,10,'$'
+error   db      'CONSOLE OWNERSHIP ERROR',13,10,'$'
+        end

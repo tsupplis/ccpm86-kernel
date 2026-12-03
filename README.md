@@ -25,7 +25,10 @@ programs and manages their console and file I/O.
 
 Both images detect the CPU at boot. On the 320 KiB PC-MODE edition, mount
 `ccpmtools.img` in B: and use `B:RUN80 A:NAME.COM` for a program on A:.
-The guest supports 8080 instructions and the documented CP/M 2.2 calls.
+The guest supports 8080 instructions, CP/M 2.2 file calls, raw console I/O
+and the assigned printer. Applications using direct disk BIOS calls, auxiliary
+devices or IOBYTE redirection need adaptation. While guests are active, native
+programs must preserve the NEC mode flag and the kernel’s E8h/E9h vectors.
 CP/M 3-specific services are deferred. Concurrency has been tested in PCE;
 physical V20/V30 verification is pending. [Guest API](api.md#cpm-80-guest-interface)
 

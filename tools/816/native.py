@@ -31,19 +31,23 @@ def prepare(work, application, pcmode):
         (work / "dosok.com").write_bytes(bytes.fromhex("ba 09 01 b4 09 cd 21 cd 20")
                                          + b"DOS COM OK\r\n$")
         run(work, "cpmcp", "-f", "ccpm86-320", "logical", "dosok.com", "0:dosok.com")
+        run(work, "nasm", "-f", "bin", HERE / "dosvec.asm", "-o", "dosvec.com")
+        run(work, "cpmcp", "-f", "ccpm86-320", "logical", "dosvec.com", "0:dosvec.com")
     for tag in "ABC":
         (work / (tag.lower() + ".com")).write_bytes(make_guest(tag))
     fixture(work, "fileio", (HERE / "fileio.asm").read_text())
     fixture(work, "hwspin", (HERE / "hwspin.asm").read_text())
     fixture(work, "args", (HERE / "args.asm").read_text())
     fixture(work, "count", (HERE / "count.asm").read_text())
-    for name in ("memhold", "chain80", "longtail"):
+    fixture(work, "biosio", (HERE / "biosio.asm").read_text())
+    for name in ("memhold", "chain80", "chnfail", "conowner", "longtail"):
         shutil.copy(HERE / (name + ".a86"), work)
         assemble(work, name)
     (work / "empty.com").touch()
     (work / "large.com").write_bytes(bytes(65536))
     for name in ("a.com", "b.com", "c.com", "fileio.com", "hwspin.com", "empty.com", "large.com",
-                 "args.com", "memhold.cmd", "chain80.cmd", "longtail.cmd", "count.com"):
+                 "args.com", "memhold.cmd", "chain80.cmd", "chnfail.cmd", "longtail.cmd",
+                 "count.com", "biosio.com", "conowner.cmd"):
         run(work, "cpmcp", "-f", "ccpm86-320", "logical", name, "0:" + name)
     run(work, "cpmcp", "-f", "ccpm86-320", "logical", ROOT / "commands/date/date.cmd", "0:c.cmd")
     if application:
@@ -68,6 +72,9 @@ def memory_recovery(m):
     m.wait("A>", prompt="A>")
     m.command("b:args.com a:one.txt b:two.bin")
     m.wait("Not enough memory", prompt="A>")
+    m.command("b:chain80")
+    result = m.wait("CHAIN STARTED", prompt="A>").rsplit("CHAIN STARTED", 1)[1]
+    assert "CHAIN RETURNED" not in result and "BASE PAGE OK" not in result, result
     switch_console(m, 0)
     m.send("key a")
     m.wait("A RESUMED", prompt=True)
@@ -118,6 +125,11 @@ def launcher(m, cpu, pcmode):
         m.wait("require a NEC V20 or V30", prompt="A>")
         return
     m.wait("BASE PAGE OK", prompt="A>")
+    m.command(command + " b:biosio")
+    m.wait("BIOS INPUT READY")
+    m.send("key k")
+    result = m.wait("X BIOS OK", prompt="A>").rsplit("BIOS INPUT READY", 1)[-1]
+    assert result.startswith("\nX BIOS OK"), result  # raw CONIN has no echo
     m.command("b:longtail")
     m.wait("LONG TAIL OK", prompt="A>")
     m.command(command + " b:empty.com")
@@ -127,6 +139,8 @@ def launcher(m, cpu, pcmode):
         m.wait("A ENTERED")
         m.send("key +Ctrl +Alt 2 -Alt -Ctrl")
         m.wait("A>", prompt="A>")
+        m.command("b:dosvec")
+        m.wait("VECTORS RESERVED", prompt="A>")
         m.command("b:dosok.com")
         m.wait("DOS COM OK", prompt="A>")
         m.command(command + " b:b")
@@ -175,8 +189,16 @@ def launcher(m, cpu, pcmode):
 
 def test(m, cpu, application, pcmode):
     banners(m, cpu, pcmode)
+    m.send("key +Ctrl +Alt 2 -Alt -Ctrl")
+    m.wait("A>", prompt="A>")
+    m.send("key +Ctrl +Alt 1 -Alt -Ctrl")
+    m.wait("A>", prompt="A>")
+    m.command("b:conowner")
+    m.wait("CONSOLE BUSY REJECTED", prompt="A>")
     launcher(m, cpu, pcmode)
     if pcmode:
+        m.command("b:dosvec")
+        m.wait("VECTORS AVAILABLE", prompt="A>")
         m.command("a:setdef")
         m.wait("CMD, DOS", prompt="A>")
         m.command("b:dosok.com")
@@ -184,6 +206,8 @@ def test(m, cpu, application, pcmode):
         return
     m.command("b:")
     m.wait("B>", prompt=True)
+    m.command("chnfail")
+    m.wait("CHAIN CALLER INTACT", prompt=True)
     m.command("a.com")
     if cpu == "8088":
         m.wait("require a NEC V20 or V30", prompt=True)

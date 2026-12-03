@@ -54,7 +54,7 @@
 | 22 | FCB random write | 1.10 / 1.25 | Implemented | FCB → CP/M filesystem; no FAT | — |
 | 23 | FCB file size | 1.10 / 1.25 | Implemented | FCB → CP/M filesystem; no FAT | — |
 | 24 | Set FCB random record | 1.10 / 1.25 | Implemented | FCB → CP/M filesystem; no FAT | — |
-| 25 | Set interrupt vector | 1.10 / 1.25 | Implemented | Vector replacement; not a promise of device virtualization | — |
+| 25 | Set interrupt vector | 1.10 / 1.25 | Implemented | During a CP/M-80 session, writes to E8h and E9h are ignored. AH=25h has no error return. | — |
 | 26 | Create PSP | 1.10 / 1.25 | Implemented | PSP creation; does not allocate memory or EXEC | — |
 | 27 | FCB random block read | 1.10 / 1.25 | Implemented | FCB → CP/M filesystem; no FAT | — |
 | 28 | FCB random block write | 1.10 / 1.25 | Implemented | FCB → CP/M filesystem; no FAT | — |
@@ -434,8 +434,11 @@ Packet at DS:DX: byte selector, word CX argument, word DX argument.
 
 `RUN80.CMD` uses this project extension in either personality. Set CH to zero.
 DS:DX points to a 130-byte CLI control block wholly inside the caller’s segment.
+DX must be nonzero.
 Set byte 0 to zero. Bytes 1–129 hold a NUL-terminated command line of up to
 127 characters: `[d:]name[.COM] [arguments]`. Supply an exact filename.
+The caller must own its default console or be able to attach to it. If another
+process owns it, SUP returns error 32 before creating a child.
 SUP searches the console’s configured drives for COM, builds the guest’s FCBs
 and command tail, creates a process and assigns it the console.
 
@@ -451,13 +454,22 @@ The compatibility target is CP/M 2.2 on the 8080. CP/M 3-specific services are d
 | Interface | Contract |
 | --- | --- |
 | Launch | Native CLI and CHAIN accept an explicit `.COM`. SETDEF v4 bit 2 enables bare-name lookup after CMD and optional SUB on each drive. |
+| Native CHAIN failure | A CPU or image validation error returns to the caller on its original UDA. Once the loader releases the caller’s memory, a later allocation or read failure terminates the caller and releases the partial load. |
 | Capability (kernel internal) | `SYSDAT:009Eh` (`guest_cpu`) is a project assignment of an existing reserved byte. Reusing it preserves all following offsets. SUP probes the CPU once before XIOS initialization in both builds. Zero means unavailable, one means NEC V20/V30 emulation available. The loader checks it before allocation. XIOS and TMP/PCTMP read it for their banners. Applications use F1h and its return code. |
 | CPU and memory | NEC V20/V30, 8080 instruction set. Each process owns a 64 KiB segment and a separate 512-byte native interrupt stack. The loader accepts 1–496 records at 0100h through F8FFh. |
 | Page zero | Warm boot at 0000h, BDOS at 0005h, default FCBs at 005Ch and 006Ch, counted uppercase command tail and initial DMA at 0080h. |
 | BDOS | CALL 5 with C=function and DE=parameter. Functions 0–37 and 40 use CCP/M services or guest-side adaptations. Version reports 22h. DPB and allocation-vector queries return near pointers to copies inside the guest. |
-| BIOS | Warm boot, console and character-device entry points. File access goes through BDOS. Disk selection returns zero and sector reads/writes return failure. |
+| BIOS console | CONST returns 00h or FFh and leaves pending input queued. CONIN reads without echo. CONOUT sends the byte in C through the raw console output service. |
+| BIOS devices | LIST uses the assigned CCP/M list device. LISTST samples readiness without attaching and returns zero for an unavailable printer or one owned by another process. READER and PUNCH have no working auxiliary backend. BDOS 7/8 store the guest’s IOBYTE at 0003h without redirecting devices. |
+| BIOS disk | Warm and cold boot terminate the guest. File access uses BDOS. BIOS disk selection returns zero and sector reads/writes return failure. |
 | Scheduling | Timer interrupts can preempt an interrupt-enabled guest. Each guest owns its files, DMA and console through its CCP/M process. Normal exit, warm boot and external ABORT release ownership. |
-| Private vectors | SUP saves E8h/E9h on first entry and restores them on final exit. These vectors and the NEC emulation-mode latch must be available to SUP throughout the shared session. |
+| Private vectors | SUP owns E8h/E9h from the first guest’s entry through the last guest’s exit and restores both previous vectors on exit. PCTMP consults SUP’s internal guest count (word at `SYSDAT:009Ch`) for DOS AH=25h. |
+
+During this interval, co-running native software must preserve E8h/E9h,
+including on direct writes to the real-mode interrupt table. It must also
+preserve the NEC mode bit (FLAGS bit 15) in POPF and IRET frames and leave
+BRKEM/RETEM to SUP. A fabricated native return frame with bit 15 clear can
+resume in 8080 mode. The CPU shares this mode machinery across processes.
 
 ## Native XIOS — floppy maintenance extensions
 

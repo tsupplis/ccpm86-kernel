@@ -226,12 +226,19 @@ cont_uda:   mov ax,lod_pd ! mov ldt_pd[si],ax
 	    inc lod_nldt
 	    cmp lod_chain,true ! jne gc_ifo
 
-			;We are CHAINING.  Free all memory
-			; except UDA area and LDSTK.  This will keep
-			; the first partition for the chain
-			; as well as not crash the system.
-
+		; Commit CHAIN only after validation. Until here an error returns
+		; on the caller's own UDA. From here on CLI must terminate it,
+		; including on allocation/read failure. CLI sync owns inituda.
 		push si
+		pushf ! cli
+		mov ax,offset inituda ! mov cl,4 ! shr ax,cl ! add ax,sysdat
+		mov bx,rlr ! mov p_uda[bx],ax
+		push es ! pop ds ! mov es,ax
+		xor si,si ! xor di,di ! mov cx,ulen/2 ! rep movsw
+		mov ss,ax
+		mov ds,sysdat
+		mov cli_term,true
+		popf
 		mov cx,f_freeall ! call osif
 
 			;transfer memory to new pd

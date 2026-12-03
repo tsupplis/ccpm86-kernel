@@ -1,4 +1,3 @@
-native80 equ 0              ; native TMP search policy
 guest816 equ 1              ; production CP/M-80 runtime
 	include cpyright.def
 

@@ -167,6 +167,11 @@ cp_run_ext:
     cmp word ptr cli_fcb+9,04f43h ! jne cp_run_bad
     cmp byte ptr cli_fcb+11,'M' ! jne cp_run_bad
 cp_run_com:
+    ; Conditional attach reserves the console before publishing a guest.
+    push ax ! mov cx,f_cconattch ! call osif ! pop ax
+    jcxz cp_run_attached
+    mov clierr,e_not_owner ! jmp cli_exit
+cp_run_attached:
     mov cs:cp_wanted,3 ! jmps cp_type_ok
 cp_run_bad:
     jmp cp_badtype
@@ -376,24 +381,6 @@ not_f3:	    test byte ptr fcb_name+3[si],80h ! jz not_cmod
 		or p_cmod[bx],070h
 not_cmod:
 
-	cmp cli_chain,true ! jne cli_kuda
-	    mov bx,cli_pd
-	    mov p_uda[bx],es
-	    mov ax,offset inituda
-	    mov cl,4 ! shr ax,cl
-	    add ax,sysdat
-	    mov bx,es ! mov es,ax ! mov di,0
-	    mov ds,bx ! mov si,di
-	    mov cx,ulen/2
-	    rep movsw
-	    pushf ! cli ! pop dx
-	    mov ax,es
-	    mov ds,sysdat
-	    mov ss,ax
-	    mov bx,rlr
-	    mov p_uda[bx],ax
-	    push dx ! popf	    
-cli_kuda:
 	cmp cli_dfil,true ! jne noprfil
 	    call prfilnam
 	    call crlf
@@ -402,12 +389,7 @@ noprfil:mov bx,cli_pd
 	mov dx,offset cli_fcb
 	mov cx,f_load
 	cmp cli_chain,true ! jne cli_ld
-	    mov cli_term,true
-            mov cx,f_cload
-             call osif
-              jcxz cli_cl
-            mov cli_term,false
-        jmp cli_cl
+	    mov cx,f_cload
 cli_ld:	call osif
 cli_cl:	push bx ! push cx
 	mov u_error_mode,0
@@ -534,6 +516,10 @@ nprior:
 	mov si,cli_pd ! or p_flag[si],pf_dskld	;from disk, to differ 
 	mov dx,si ! mov cx,f_createproc		;from RSP with same name
 	call osif
+	cmp cli_chain,true ! jne cli_created
+	mov bx,rlr ! mov si,cli_pd
+	mov ax,p_parent[bx] ! mov p_parent[si],ax
+cli_created:
 
 		; 11. Assign Console to new process
 
@@ -595,9 +581,6 @@ cli_exit:	; close file and release CLI SYNC
 	mov cx,cli_dma_ofst ! mov u_dma_ofst,cx
 	mov cx,cli_dma_seg ! mov u_dma_seg,cx
 	cmp cli_chain,true ! jne clirls
-	    mov bx,rlr ! mov si,cli_pd		;inherit calling PD's
-	    mov ax,p_parent[bx]			;parent if chaining
-	    mov p_parent[si],ax
 	    cmp cli_term,true ! jne clirls
 		and p_flag[bx],not (pf_keep+pf_sys+pf_tempkeep+pf_ctlc)
 if netversion

@@ -6,7 +6,7 @@ GENCMD=cpm86_gencmd
 RASM86=pcdev_rasm86
 LINK86=pcdev_linkcmd
 
-SNIPPETS=bdos.con sup.con rtm.con cio.con sysdat.con xios.con xiosnat.con mem.con supnat.con rtmnat.con
+SNIPPETS=bdos.con sup.con rtm.con cio.con sysdat.con xios.con xiosnat.con mem.con supnat.con
 
 all: $(SNIPPETS)
 
@@ -20,13 +20,10 @@ bdos.obj: $(wildcard *.bdo) uda.cic xioscb.def
 sup.h86: $(wildcard *.sup) patch.cod
 rtm.h86: $(wildcard *.rtm) s8087.lib
 supnat.h86: $(wildcard *.sup) patch.cod
-rtmnat.h86: $(wildcard *.rtm) s8087.lib
-sup.h86 supnat.h86 rtm.h86 rtmnat.h86: pd.def err.def
+sup.h86 supnat.h86 rtm.h86: pd.def err.def sysdat.dat
 
 # Assemble the same modules with the native TMP personality selected.
 supnat.a86: sup.a86
-	sed 's/^native80 equ 0/native80 equ 1/' $< > $@
-rtmnat.a86: rtm.a86
 	sed 's/^native80 equ 0/native80 equ 1/' $< > $@
 cio.h86: $(wildcard *.cio) console.cio chario.cio uda.cic
 mem.h86: $(wildcard *.mem)

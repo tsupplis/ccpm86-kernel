@@ -1,0 +1,42 @@
+; A rejected BDOS 47 must return on this process's original UDA.
+; EMPTY.COM is rejected before memory release on both Intel and NEC.
+        cseg
+        org     0
+        call    getuda
+        mov     saved,ax
+        mov     dx,offset tail
+        mov     cl,26
+        int     0e0h
+        mov     cl,47
+        int     0e0h
+        inc     ax
+        jnz     failed
+        cmp     cx,45                   ; Intel: no emulation
+        je      returned
+        cmp     cx,46                   ; NEC: empty file
+        jne     failed
+returned:
+        call    getuda
+        cmp     ax,saved
+        jne     failed
+        mov     dx,offset ok
+        jmps    report
+failed: mov     dx,offset error
+report: mov     cl,9
+        int     0e0h
+        xor     dx,dx
+        xor     cx,cx
+        int     0e0h
+getuda: mov     cl,154                  ; ES = SYSDAT
+        int     0e0h
+        mov     si,es:word ptr .068h    ; ready-list root
+        mov     ax,es:010h[si]          ; current PD's UDA
+        ret
+        dseg
+        org     100h
+saved   dw      0
+tail    db      'B:EMPTY.COM',0
+        rb      128
+ok      db      'CHAIN CALLER INTACT',13,10,'$'
+error   db      'CHAIN CALLER ERROR',13,10,'$'
+        end

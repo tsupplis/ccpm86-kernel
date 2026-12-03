@@ -163,7 +163,10 @@ def media(directory, cpu, file_probe):
 
 def write_config(directory, cpu):
     config = (MEDIA / "ccpm86.cfg").read_text()
-    config = config.replace('"rom"', f'"{MEDIA / "rom"}"').replace('"8088"', f'"{cpu}"')
+    config = config.replace('"rom"', f'"{MEDIA / "rom"}"')
+    config, matched = re.subn(r'(\bcpu\s*\{\s*model\s*=\s*)"[^"]+"', rf'\g<1>"{cpu}"', config)
+    if matched != 1:
+        raise ValueError("Expected one CPU model in the PCE configuration")
     (directory / "test.cfg").write_text(config.replace("sdl:lowpass=5000", "null"))
 
 
