@@ -58,9 +58,14 @@ static int program_name(char *name, const char *arg)
     return 1;
 }
 
+/* Preserve the reference core's diagnostic for undefined ED instructions. */
+void unknown_ed(unsigned opcode)
+{
+    fprintf(stderr, "unknown ED opcode: %02X\n", opcode);
+}
+
 int main(int argc, char **argv)
 {
-    z80 cpu;
     char name[15];              /* D:12345678.COM plus terminator */
     const char *error;
 
@@ -84,6 +89,10 @@ int main(int argc, char **argv)
     }
     guest_enter();
     for (;;) {
+        if (z80_run()) {
+            error = "Guest halted";
+            break;
+        }
         if (cpu.pc == BDOS_GATE) {
             if (cpu.c == 0)
                 break;
@@ -96,11 +105,6 @@ int main(int argc, char **argv)
             if (entry < 2)      /* cold boot or warm boot */
                 break;
             guest_bios(&cpu, entry);
-        }
-        z80_step(&cpu);
-        if (cpu.halted) {
-            error = "Guest halted";
-            break;
         }
     }
     guest_leave();

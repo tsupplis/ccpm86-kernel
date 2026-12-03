@@ -45,13 +45,9 @@ static const uint8_t cyc_ddfd[256] = {4, 4, 4, 4, 4, 4, 4, 4, 4, 15, 4, 4, 4, 4,
 /* get bit "n" of number "val" */
 #define GET_BIT(n, val) (((val) >> (n)) & 1)
 
-static uint8_t rb(z80* const z, uint16_t addr) {
-  return z->read_byte(z->userdata, addr);
-}
-
-static void wb(z80* const z, uint16_t addr, uint8_t val) {
-  z->write_byte(z->userdata, addr, val);
-}
+/* Keep the byte callbacks on the instruction-fetch path to one call. */
+#define rb(z, addr) ((z)->read_byte((z)->userdata, (addr)))
+#define wb(z, addr, val) ((z)->write_byte((z)->userdata, (addr), (val)))
 
 static uint16_t rw(z80* const z, uint16_t addr) {
   return ((uint16_t)z->read_byte(z->userdata, addr + 1) << 8) |
@@ -73,41 +69,24 @@ static uint16_t popw(z80* const z) {
   return rw(z, z->sp - 2);
 }
 
-static uint8_t nextb(z80* const z) {
-  return rb(z, z->pc++);
-}
+#define nextb(z) rb((z), (z)->pc++)
 
-static uint16_t nextw(z80* const z) {
-  z->pc += 2;
-  return rw(z, z->pc - 2);
-}
+/* Advance PC before the two memory reads, including at the segment boundary. */
+#define nextw(cpu) ((cpu)->pc += 2, rw((cpu), (uint16_t)((cpu)->pc - 2)))
 
-static uint16_t get_bc(z80* const z) {
-  return ((uint16_t)z->b << 8) | z->c;
-}
+#define get_bc(cpu) (((uint16_t)(cpu)->b << 8) | (cpu)->c)
+#define get_de(cpu) (((uint16_t)(cpu)->d << 8) | (cpu)->e)
+#define get_hl(cpu) (((uint16_t)(cpu)->h << 8) | (cpu)->l)
 
-static uint16_t get_de(z80* const z) {
-  return ((uint16_t)z->d << 8) | z->e;
-}
-
-static uint16_t get_hl(z80* const z) {
-  return ((uint16_t)z->h << 8) | z->l;
-}
-
-static void set_bc(z80* const z, uint16_t val) {
-  z->b = val >> 8;
-  z->c = val & 0xFF;
-}
-
-static void set_de(z80* const z, uint16_t val) {
-  z->d = val >> 8;
-  z->e = val & 0xFF;
-}
-
-static void set_hl(z80* const z, uint16_t val) {
-  z->h = val >> 8;
-  z->l = val & 0xFF;
-}
+/* The value may fetch an operand or pop the stack. Evaluate it exactly once. */
+#define set_pair(cpu, high, low, value) do { \
+  const uint16_t pair_value = (value); \
+  (cpu)->high = (uint8_t)(pair_value >> 8); \
+  (cpu)->low = (uint8_t)pair_value; \
+} while (0)
+#define set_bc(cpu, value) set_pair((cpu), b, c, (value))
+#define set_de(cpu, value) set_pair((cpu), d, e, (value))
+#define set_hl(cpu, value) set_pair((cpu), h, l, (value))
 
 static uint8_t get_f(z80* const z) {
   uint8_t val = 0;
@@ -138,23 +117,10 @@ static void inc_r(z80* const z) {
   z->r = (z->r & 0x80) | ((z->r + 1) & 0x7f);
 }
 
-/* returns if there was a carry between bit "bit_no" and "bit_no - 1" when */
-/* executing "a + b + cy" */
-static z80_bool carry(int bit_no, uint16_t a, uint16_t b, z80_bool cy) {
-  int32_t result = (int32_t)a + b + cy;
-  int32_t carry = result ^ a ^ b;
-  return (carry & (1L << bit_no)) != 0;
-}
-
-/* returns the parity of byte: 0 if number of 1 bits in `val` is odd, else 1 */
+/* Fold the two nibbles before looking up even parity. */
 static z80_bool parity(uint8_t val) {
-  uint8_t nb_one_bits = 0;
-  int i;
-  for (i = 0; i < 8; i++) {
-    nb_one_bits += ((val >> i) & 1);
-  }
-
-  return (nb_one_bits & 1) == 0;
+  static const uint8_t even[16] = {1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1};
+  return even[(val ^ (val >> 4)) & 15];
 }
 
 static void exec_opcode(z80* const z, uint8_t opcode);
@@ -226,12 +192,14 @@ static void cond_jr(z80* const z, z80_bool condition) {
 
 /* ADD Byte: adds two bytes together */
 static uint8_t addb(z80* const z, uint8_t a, uint8_t b, z80_bool cy) {
-  const uint8_t result = a + b + cy;
+  const unsigned sum = (unsigned)a + b + cy;
+  const uint8_t result = (uint8_t)sum;
   z->sf = result >> 7;
   z->zf = result == 0;
-  z->hf = carry(4, a, b, cy);
-  z->pf = carry(7, a, b, cy) != carry(8, a, b, cy);
-  z->cf = carry(8, a, b, cy);
+  /* Bit 4 records the low-nibble carry. Signed overflow flips both input signs relative to the result. */
+  z->hf = ((a ^ b ^ result) & 0x10) != 0;
+  z->pf = ((a ^ result) & (b ^ result) & 0x80) != 0;
+  z->cf = sum > 0xff;
   z->nf = 0;
   z->xf = GET_BIT(3, result);
   z->yf = GET_BIT(5, result);
@@ -794,7 +762,7 @@ void z80_gen_int(z80* const z, uint8_t data) {
 }
 
 /* executes a non-prefixed opcode */
-static void exec_opcode(z80* const z, uint8_t opcode) {
+static void exec_opcode(register z80* const z, uint8_t opcode) {
   z->cyc += cyc_00[opcode];
   inc_r(z);
 

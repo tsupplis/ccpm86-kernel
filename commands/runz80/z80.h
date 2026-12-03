@@ -21,8 +21,8 @@ struct z80 {
   uint8_t a_, b_, c_, d_, e_, h_, l_, f_; /* alternate registers */
   uint8_t i, r; /* interrupt vector, memory refresh */
 
-  /* flags: sign, zero, yf, half-carry, xf, parity/overflow, negative, carry */
-  unsigned sf : 1, zf : 1, yf : 1, hf : 1, xf : 1, pf : 1, nf : 1, cf : 1;
+  /* Store flags as 0 or 1. Byte fields avoid read/modify/write on each 8086 flag update. */
+  uint8_t sf, zf, yf, hf, xf, pf, nf, cf;
 
   uint8_t iff_delay;
   uint8_t interrupt_mode;

@@ -275,7 +275,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `set` | Set file and drive attributes | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `setup` | Customize IBM PC/XT XIOS settings | Original | Reverse engineered from CCP/M-86 |  |
 | `show` | Display disk space and drive information | — | Recompiled from CCP/M-86 3.1 and adapted, Y2K patched |  |
-| `runz80` | Run a CP/M 2.2 COM program with a software Z80 | — | Aztec C |  |
+| `runz80` | Run a CP/M 2.2 COM program with a software Z80 | — | Aztec C and 8086 assembly |  |
 | `run80` | Run an 8080 CP/M COM on a NEC V20/V30 | — | Project command for both personalities |  |
 | `setdef` | Display/change the per-console command drive list; fixed system fallback | — | New, Source-built `SETDEF.CMD`; local kernel extension |  |
 | `stop` | List processes and request termination | — | Ported from the maintained CDOS reconstruction; standard CCP/M 3.1 services |  |
