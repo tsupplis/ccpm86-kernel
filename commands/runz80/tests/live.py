@@ -8,7 +8,8 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+COMMAND = HERE.parent
+ROOT = COMMAND.parents[1]
 sys.path.insert(0, str(ROOT / "tools/816"))
 from check import MEDIA, Monitor, run, write_config
 from native import fixture
@@ -20,14 +21,21 @@ def exercise(work, pce, prelim, assembler):
     twist = ROOT / "tools/cpm86twist.py"
     run(work, sys.executable, twist, "untwist", MEDIA / "ccpmtools.img", "logical")
     run(work, "cpmrm", "-f", "ccpm86-320", "logical", "0:*")
-    source = HERE / "runz80.cmd"
+    source = COMMAND / "runz80.cmd"
     shutil.copy(source, work)
     fixture(work, "smoke", (HERE / "smoke.asm").read_text())
     fixture(work, "page", (HERE / "page.asm").read_text())
+    fixture(work, "search", (HERE / "search.asm").read_text())
+    fixture(work, "random", (HERE / "random.asm").read_text())
     fixture(work, "args", (ROOT / "tools/816/args.asm").read_text())
     fixture(work, "fileio", (ROOT / "tools/816/fileio.asm").read_text())
     expected = bytes(range(128))
     (work / "input.dat").write_bytes(expected)
+    prefix = b"".join(bytes([n]) * 128 for n in range(256))
+    last_record_data = b"\xa5" + expected[1:]
+    (work / "random.dat").write_bytes(prefix + last_record_data)
+    for name in ("find1.key", "find2.key"):
+        (work / name).touch()
     # Start with JP to the very last record. CP/M binary input must also
     # preserve embedded 1Ah bytes before that record.
     limit = 62 * 1024
@@ -40,6 +48,7 @@ def exercise(work, pce, prelim, assembler):
     (work / "large.com").write_bytes(image + bytes(128))
     (work / "empty.com").touch()
     names = [source.name, "smoke.com", "fileio.com", "args.com", "page.com", "input.dat", "limit.com", "large.com", "empty.com"]
+    names.extend(["search.com", "find1.key", "find2.key", "random.com", "random.dat"])
     if prelim:
         shutil.copy(prelim, work / "prelim.com")
         names.append("prelim.com")
@@ -64,6 +73,10 @@ def exercise(work, pce, prelim, assembler):
             m.wait("A>", prompt="A>")
             m.command("b:")
             m.wait("B>", prompt=True)
+            m.command("runz80 search find?.key")
+            m.wait("DIRECTORY SEARCH OK", prompt=True)
+            m.command("runz80 random")
+            m.wait("RANDOM I/O OK", prompt=True)
             for name, marker in (("smoke", "Z80 SMOKE OK"), ("empty", "Empty program"),
                                  ("large", "Program exceeds 62 KiB TPA"), ("limit", "LIMIT OK")):
                 m.command("runz80 " + name)
@@ -92,6 +105,11 @@ def exercise(work, pce, prelim, assembler):
     run(work, sys.executable, twist, "untwist", "ccpmtools.img", "after")
     run(work, "cpmcp", "-f", "ccpm86-320", "after", "0:output.dat", "result")
     assert (work / "result").read_bytes() == expected
+    modified = b"\x5a" + last_record_data[1:]
+    for name, contents in (("random.dat", prefix + modified),
+                           ("filled.dat", bytes(256) + modified)):
+        run(work, "cpmcp", "-f", "ccpm86-320", "after", "0:" + name, name + ".out")
+        assert (work / (name + ".out")).read_bytes() == contents, name
     if assembler:
         run(work, "cpmcp", "-f", "ccpm86-320", "after", "0:hello.hex", "hello.out")
         record = (work / "hello.out").read_bytes()

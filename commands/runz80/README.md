@@ -20,8 +20,9 @@ and native stack are outside this group.
 | `cpm86.c` | EXTRA group access, page zero, console and FCB services, DMA ownership |
 
 `CALL 5` supports termination (0), console (1, 2, 6, 9, 11), CP/M version
-(12), FCB open/close/delete/read/write/create (15, 16, 19–22), current drive
-(25) and DMA offset (26). Native BDOS receives FCB and DMA addresses in the
+(12), FCB operations (15–22, including directory search), current drive (25),
+DMA offset (26), random read/write (33/34), file size (35), set random record
+(36) and random write with zero fill (40). Native BDOS receives FCB and DMA addresses in the
 guest segment. Version returns 0022h. Warm boot returns to TMP. Port reads
 return FFh and port writes are ignored.
 
@@ -34,9 +35,10 @@ and BIOS character calls are future work.
 
 With the project media built, `make -C commands/runz80 check-live` boots one
 disposable Native TMP image in PCE. Override `PCE` for a headless binary.
-The test exercises indexed and block instructions, exact and oversized images,
-an empty image, argument and FCB layout, and one 128-byte file copy verified
-from the host. The live test accepts two optional guest programs:
+The runner and RUNZ80-specific guest fixtures are in `tests/`. They check
+instructions, loader limits, arguments, sequential copying, wildcard search
+and random file access. The host checks the modified files byte for byte.
+Pass optional guest programs through `TEST_ARGS`:
 
 - `--prelim /path/to/prelim.com` runs Frank Cringle's preliminary instruction exerciser.
 - `--assembler /path/to/asm.com` runs Digital Research ASM 2.0 and verifies

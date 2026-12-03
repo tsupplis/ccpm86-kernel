@@ -22,7 +22,7 @@ check: all
 
 PCE ?= pce-ibmpc
 check-live: all
-	python3 -B live.py --pce "$(PCE)"
+	python3 -B tests/live.py --pce "$(PCE)" $(TEST_ARGS)
 
 clean:
 	rm -f $(OBJS) runz80.cmd

@@ -135,16 +135,24 @@ int guest_call(z80 *cpu)
         result = r.x.bx;
         break;
     case 15: case 16: case 19: case 20: case 21: case 22:
+    case 33: case 34: case 35: case 36: case 40:
         if (de > 0x10000UL - 36)
             break;
         native_call(cpu->c, de, &r);
+        result = r.x.bx;
+        break;
+    case 17:
+        /* BDOS saves this 33-byte search FCB for subsequent function 18s. */
+        if (de > 0x10000UL - 33)
+            break;
+        native_call(17, de, &r);
         result = r.x.bx;
         break;
     case 26:
         if (de > 0xff80U)
             break;
         /* fall through */
-    case 1: case 2: case 6: case 11: case 25:
+    case 1: case 2: case 6: case 11: case 18: case 25:
         native_call(cpu->c, de, &r);
         result = r.x.bx;
         if (cpu->c == 11 && r.h.al)
