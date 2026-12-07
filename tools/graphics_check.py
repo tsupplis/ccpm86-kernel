@@ -48,8 +48,9 @@ def check():
     screen='\n'.join(''.join(chr(c) if 32<=c<127 else ' ' for c in video[i:i+160:2]) for i in range(0,3840,160))
     if fixture=='text40':
         ram=(folder/'ram.bin').read_bytes()
-        marker=ram.find(b'TEXT40 RESULT:')
-        assert marker>=0 and ram[marker+16:marker+22]==b'PASSED', (screen,ram[marker:marker+22])
+        # The disk buffer can contain an unexecuted copy of the COM image.
+        results = [ram[m.end():m.end()+8] for m in re.finditer(b'TEXT40 RESULT:', ram)]
+        assert any(result[2:] == b'PASSED' for result in results) and 'TEXT40 FAIL' not in screen, (screen, results)
     else:
         assert fixture.upper()+' PASS' in screen and 'FAIL' not in screen,screen
     assert [l.strip() for l in screen.splitlines() if l.strip()][-1]=='A>',screen

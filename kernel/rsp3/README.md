@@ -10,7 +10,8 @@ ASM86 → H86 → GENCMD, then rename CMD to RSP. Outputs are local to the modul
 The normal kernel build produces both ccpm.sys with PCTMP/PC-MODE XIOS and
 ccpm-native.sys with native TMP/XIOS. These become the bootable ccpm86.img and
 ccpmnative.img disks. The native SYSGEN staging directory keeps its RSP selection
-separate. OS placement is 7008h, leaving console buffers below video memory.
+separate. Both images load at segment 0400h and use conventional memory up to
+A000h on a 640 KiB machine.
 
 All fixes and extensions are mandatory. There is no historical-build switch.
 

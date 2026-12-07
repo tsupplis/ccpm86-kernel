@@ -9,17 +9,8 @@ ROOT = Path(__file__).resolve().parents[3]
 WORK = Path(tempfile.mkdtemp(prefix='ccpm-stop-live-'))
 print('Diagnostics:', WORK, flush=True)
 
-def run(*args):
-    return subprocess.run(args, cwd=WORK, capture_output=True, check=True)
-
-shutil.copyfile(ROOT/'media/diskdefs', WORK/'diskdefs')
 shutil.copyfile(ROOT/'media/ccpm86.img', WORK/'system.img')
-run('python3', str(ROOT/'tools/cpm86twist.py'), 'untwist',
-    str(ROOT/'media/ccpmtools.img'), 'tools.logical.img')
-run('cpmcp', '-f', 'ccpm86-320', 'tools.logical.img',
-    str(ROOT/'commands/stop/stop.cmd'), '0:STOP.CMD')
-run('python3', str(ROOT/'tools/cpm86twist.py'), 'twist',
-    'tools.logical.img', 'tools.img')
+shutil.copyfile(ROOT/'media/ccpmtools.img', WORK/'tools.img')
 config = (ROOT/'media/ccpm86.cfg').read_text()
 config = re.sub(r'(?m)^path\s*=\s*"([^"\n]+)"',
                 lambda m: 'path = "'+str((ROOT/'media'/m[1]).resolve())+'"', config)

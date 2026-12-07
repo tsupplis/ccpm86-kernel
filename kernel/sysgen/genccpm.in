@@ -1,8 +1,10 @@
 verbose=y destdrive=a: deletesys=y
 sysparams
-sysdrive=a: tmpdrive=a: cmdlogging=n osstart=7008
+sysdrive=a: tmpdrive=a: cmdlogging=n osstart=0400
 
 memory
+delete=1
+add=400,a000,600
 
 diskbuffers
 a:

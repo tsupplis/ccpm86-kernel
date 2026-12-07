@@ -30,6 +30,7 @@ check: all
 	$(MAKE) -C media check-media
 
 check-paging: all
+	$(MAKE) -C media ccpm86base.img
 	python3 tools/paging_check.py
 
 check-qemu: all
@@ -135,7 +136,7 @@ check-hercules: all
 check-stop:
 	$(MAKE) -C commands/stop check
 
-check-stop-live:
+check-stop-live: all
 	$(MAKE) -C commands/stop check-live
 
 # Execute built hard-disk capacity/addressing routines; no physical disks.

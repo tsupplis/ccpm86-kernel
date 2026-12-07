@@ -196,6 +196,18 @@ affected. See `HELP PUT`, `HELP GET` and `HELP RDR`.
 
 ## Distributions
 
+Both bootable kernel editions require **640 KiB of conventional RAM**. They
+load at segment `0400h`, with the application pool above the resident system.
+
+| Kernel edition | Conventional RAM required | Application memory available | `memmax` per native process |
+| --- | ---: | ---: | ---: |
+| Native TMP | 640 KiB | 499.6 KiB | 256 KiB |
+| PC-MODE/PCTMP | 640 KiB | 473.0 KiB | 256 KiB |
+
+Available memory is the total initial pool reported by GENCCPM. Running
+programs share it. A process may receive less than `memmax` depending on free
+memory and its load requirements.
+
 | Image | Bootable | Contents |
 | --- | --- | --- |
 | `ccpm86.img` | Yes | PC-MODE/PCTMP kernel and core commands listed below |

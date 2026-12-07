@@ -18,6 +18,14 @@ def run(*args):
 
 
 shutil.copyfile(R / "media" / boot, F / (stem + ".img"))
+(F / "rom").symlink_to(R / "media/rom", target_is_directory=True)
+if not cdos:
+    # WMENU writes WINDOW0.TXT to A:. The release disk may be full.
+    shutil.copyfile(R / "media/diskdefs", F / "diskdefs")
+    twist = str(R / "tools/cpm86twist.py")
+    run("python3", twist, "untwist", stem + ".img", "boot.logical")
+    run("cpmrm", "-f", "ccpm86-320", "boot.logical", "0:HELP.HLP")
+    run("python3", twist, "twist", "boot.logical", stem + ".img")
 if cdos:
     run(
         "mformat",
