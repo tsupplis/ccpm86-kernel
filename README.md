@@ -13,8 +13,12 @@ edition can also run supported DOS programs at the same time.
 
 On an 8086 or 8088, or when Z80 code needs to be executed `RUNZ80 NAME.COM` runs CP/M 2.2 
 programs using a software Z80 with a 62 KiB TPA. It ships on the 320 KiB tools disk, the
-1.44 MB native system disk and the 1.44 MB development companion. [RUNZ80](commands/runz80/README.md)
+1.44 MB native system disk and the 1.44 MB development companion.
 It is of course much slower than V20 native speed but benefit from direct OS native services.
+
+Use `.zpm` to distinguish a Z80 program from a `.com` with the same base name.
+`RUNZ80 NAME` tries `NAME.ZPM` first and falls back to `NAME.COM` if absent.
+An explicit extension, as in `RUNZ80 NAME.COM`, selects only that file. [RUNZ80](commands/runz80/README.md)
 
 ## CCP/M-816 — multitasking CP/M-80
 
