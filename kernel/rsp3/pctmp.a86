@@ -1060,9 +1060,22 @@ read_command_line:
 	pop	es
 	mov	byte ptr .batch_pending_offset,0
 	mov	byte ptr .command_buffer,80h
-	mov	cl,10
-	mov	dx,command_buffer
-	call	ccpm_call
+	; Request explicit Return for this prompt only. Function 109 owns
+	; the per-process console mode. Preserve all other mode bits.
+	mov dx,0ffffh
+	mov cl,109
+	call ccpm_call
+	push ax
+	mov dx,ax
+	or dx,0800h
+	mov cl,109
+	call ccpm_call
+	mov dx,command_buffer
+	mov cl,10
+	call ccpm_call
+	pop dx
+	mov cl,109
+	call ccpm_call
 	xor	bh,bh
 	mov	bl,byte ptr .command_length
 	add	bx,command_text

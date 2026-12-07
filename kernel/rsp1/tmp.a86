@@ -238,7 +238,22 @@ nozero:
 	    call print_string
 
 		; Read Command from Console
-	    mov dx,offset read_buf ! call conreadbuf
+	; Request explicit Return for this prompt only. Function 109 owns
+	; the per-process console mode. Preserve all other mode bits.
+	mov dx,0ffffh
+	mov cl,109
+	call ccpm
+	push ax
+	mov dx,ax
+	or dx,0800h
+	mov cl,109
+	call ccpm
+	mov dx,offset read_buf
+	mov cl,10
+	call ccpm
+	pop dx
+	mov cl,109
+	call ccpm
 
 startup:
 		; echo newline

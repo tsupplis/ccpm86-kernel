@@ -161,12 +161,16 @@ def media(directory, cpu, file_probe):
     write_config(directory, cpu)
 
 
-def write_config(directory, cpu):
+def write_config(directory, cpu, speed=None):
     config = (MEDIA / "ccpm86.cfg").read_text()
     config = config.replace('"rom"', f'"{MEDIA / "rom"}"')
     config, matched = re.subn(r'(\bcpu\s*\{\s*model\s*=\s*)"[^"]+"', rf'\g<1>"{cpu}"', config)
     if matched != 1:
         raise ValueError("Expected one CPU model in the PCE configuration")
+    if speed is not None:
+        config, matched = re.subn(r'(\bcpu\s*\{[^}]*?\bspeed\s*=\s*)\d+', rf'\g<1>{speed}', config)
+        if matched != 1:
+            raise ValueError("Expected one CPU speed in the PCE configuration")
     (directory / "test.cfg").write_text(config.replace("sdl:lowpass=5000", "null"))
 
 

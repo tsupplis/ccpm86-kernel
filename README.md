@@ -117,6 +117,8 @@ These additions make the system easier to use while preserving its native CP/M w
 
 ## Command line conveniences
 
+The TMP and PCTMP prompts accept 128 characters and wait for Return at the limit.
+
 Buffered console input supports cursor movement, insertion, deletion and
 recall of the last nonempty line on each console:
 

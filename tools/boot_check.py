@@ -69,10 +69,11 @@ def check_recall(type_command, hmp, wait_for, shortcut):
     key('ctrl-x')
     type_command('\n')
     current('')
-    # TMP's 128-byte limit auto-accepts typed input.  Recall of a full
-    # buffer must instead wait for Return and reject additional bytes.
+    # A full prompt stays editable. Return submits it and enables recall.
     full = ';' + 'a' * 127
-    type_command(full)
+    type_command(full + 'z')
+    current(full)
+    type_command('\n')
     current('')
     key('ctrl-w')
     current(full)

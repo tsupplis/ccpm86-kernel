@@ -46,7 +46,8 @@ linked command with a private clock. HELP documents the same window.
   SYSDAT, PD or UDA layouts. Recall reserves 4 KiB in CIO; cursor state uses
   ten bytes of the caller's stack frame. Recall truncates to the receiving
   buffer; full buffers reject overflow. Full recalled or middle-insertion lines
-  wait for Return; ordinary append retains the original auto-accept convention.
+  wait for Return. TMP also waits for Return after a full append. Application
+  reads retain automatic acceptance on a full append.
   Programmable keys outside Function 10 and PIN printer/scroll controls remain
   unchanged; normal return and process termination clear editor mode.
 

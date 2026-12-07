@@ -392,7 +392,10 @@ ed_append:
     cmp bl,[di]
     pop ds
     jb ed_again
-    jmp ed_accept            ; retain typed-at-end auto-accept convention
+    mov di,rlr
+    test p_conmode[di],0800h ; TMP requests Return even on a full command
+    jnz ed_again
+    jmp ed_accept            ; normal application function 10 convention
 ed_again:
     jmp ed_read
 
