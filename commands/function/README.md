@@ -1,8 +1,7 @@
 # FUNCTION reconstruction
 
 `function.a86` reconstructs the Concurrent CP/M-86 3.1 version 2.0 binary in
-`../../base/function.cmd`. `funcorg.a86` is its invariant reconstruction; both
-sources initially produce the original executable exactly. The earlier CP/M-86
+`../../base/function.cmd`. The earlier CP/M-86
 source remains available in Git history.
 
 Build and verify with:
@@ -38,4 +37,3 @@ XIOS table copies and unused shared-library helpers. Instructions use mnemonics;
 Original behavior is preserved, including the exact 1431h version check, the
 four-local-console restriction in interactive mode, the file parser's paired
 asterisk comments, and the inclusive buffer-boundary comparison in `nextch`.
-Byte identity verifies the reconstruction; it is not an emulator interaction test.

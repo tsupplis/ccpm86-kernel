@@ -1,9 +1,6 @@
 # SETUP for Concurrent CP/M-86
 
-`setup.a86` is the maintained disassembly; `setuporg.a86` freezes the
-original. Run `make check` to assemble both and compare the complete files
-with `../../base/setup.cmd`, including headers and padding. No code bytes
-are patched during the build.
+`setup.a86` builds the maintained command.
 
 The CP/M-86 disassembly was used as a reference. The Concurrent version retains the memory-disk, serial/function-key saving,
 floppy timing, verification and storage-selection routines. It checks the

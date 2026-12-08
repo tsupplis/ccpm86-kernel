@@ -7,16 +7,10 @@ The three-column format menu follows the CP/M-86 edition.
 
 ## Reconstruction and addresses
 
-`dskmorg.a86` preserves Digital Research version 1.5 (26 January 1984).
-`make check` requires its complete 6,400-byte CMD to match
-`../../base/dskmaint.cmd`, including headers, all four groups and padding.
-Only the frozen build extracts its historical boot bytes from that reference.
-
 `dskmaint.a86` uses symbolic code/data pointers, menu records and computed
 string lengths. Base-page, SYSDAT, UDA, process and console offsets are named
 interface constants. Changing embedded boot-image lengths cannot move a menu
-away from its pointers. The maintained binary intentionally differs from the
-original; the frozen reconstruction does not.
+away from its pointers.
 
 ## Native disk operations
 

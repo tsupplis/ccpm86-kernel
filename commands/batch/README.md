@@ -1,8 +1,7 @@
 # BATCH reconstruction
 
 `batch.a86` reconstructs the PC-MODE BATCH executable in `../../base/batch.cmd`
-(Digital Research build dated 05/17/84). `batorg.a86` is the invariant copy;
-it produces the original 5,632-byte CMD exactly. The maintained `batch.a86`
+(Digital Research build dated 05/17/84). The maintained `batch.a86`
 uses 64 zero bytes at CODE offsets 0041h..0080h in place of the original NOP
 patch area. Entry jumps over this area; its size and all later offsets stay
 unchanged.
@@ -73,9 +72,7 @@ passes for the full original and the documented maintained difference.
 
 The maintained build suppresses the USER media note and uses
 `Press any key to continue...` for PAUSE, matching PCTMP. Six NOPs and a
-message-padding byte preserve the original layout. `batorg.a86` is frozen;
-`make check` constrains the maintained binary to these patches and the
-existing zero-filled patch reserve.
+message-padding byte preserve the original layout.
 
 DEL/RENAME aliases are bypassed in the maintained build, matching the
 simplified PCTMP dispatch. ERA and REN remain explicit external commands.

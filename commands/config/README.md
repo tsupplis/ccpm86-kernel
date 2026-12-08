@@ -1,9 +1,6 @@
 # CONFIG for Concurrent CP/M-86
 
-`config.a86` is the maintained disassembly; `conforg.a86` freezes the
-original. Run `make check` to assemble both and compare the complete files
-with `../../base/config.cmd`, including headers and padding. No code bytes
-are patched during the build.
+`config.a86` builds the maintained command.
 
 The CP/M-86 disassembly was used as a reference. This is version 1.1, dated 26 January 1984. It supports interactive menus
 and command tails such as `CONFIG P3 1200 7 ODD 2`. Printer 3/4 map to

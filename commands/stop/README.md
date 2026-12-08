@@ -10,9 +10,7 @@ A nonempty command tail displays the report and exits without prompting.
 Protected processes are excluded; the kernel can reject an abort request.
 This does not add the CDOS shell's separate STOP name window syntax.
 
-make check reproduces the frozen CDOS reference and compares the maintained
-PL/M build against it with synthetic kernel structures and intercepted BDOS.
-The reference is retained locally as test/stop.ref for standalone builds.
+`make check` exercises the PL/M build with synthetic kernel structures and intercepted BDOS calls.
 
 make check-live boots disposable CCP/M images, starts PIP on console 0,
 selects it through STOP on console 1, verifies its removal and checks that
