@@ -8,3 +8,5 @@ DATA = MEDIA / "ccpmtools.img"
 BOOT_SLOT = "ccpm86.img"
 DATA_SLOT = "ccpmtools.img"
 HELP_DRIVE = "A"
+HELP_PROMPT = 'HELP>'
+HELP_EXIT = 'Return'
