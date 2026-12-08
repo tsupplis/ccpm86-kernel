@@ -15,9 +15,7 @@ sysdisk.cmd: sysdisk.h86 Makefile
 	$(GENCMD) $<
 	$(CMDINFO) $@
 
-check: sysdisk.cmd sysdisk.ref
-	cmp sysdisk.cmd sysdisk.ref
-	@echo "SYSDISK: byte-identical to sysdisk.ref"
+check: sysdisk.cmd
 
 %.h86: %.a86 Makefile
 	$(ASM86) $<

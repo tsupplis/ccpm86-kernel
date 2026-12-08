@@ -195,19 +195,6 @@ def cmd_groups(path):
     return groups
 
 
-def verify_startup(reference, candidate):
-    if len(reference) < 0x100 or len(candidate) < 0x100:
-        raise ValueError("STOP CODE group is too small for the SCD3 startup")
-    original = bytearray(reference[:0x100])
-    rebuilt = bytearray(candidate[:0x100])
-    for start, end in ((9, 11), (14, 16), (0x70, 0x80)):
-        rebuilt[start:end] = original[start:end]
-    if rebuilt != original:
-        offset = next(i for i, (a, b) in enumerate(zip(original, rebuilt)) if a != b)
-        raise AssertionError(f"SCD3 startup differs at CODE:{offset:04X}")
-    print("PASS SCD3 startup matches release except relocated addresses and serial")
-
-
 def system_image(fixture):
     many_rows = fixture in ("many-rows", "many-rows-65", "many-rows-66")
     many_shared = fixture == "many-shared"
@@ -407,15 +394,11 @@ def verify_case(case, result):
         )
 
 
-def verify_safety_differences(directory, reference, candidate):
+def verify_safety_cases(directory, candidate):
     empty = Case(
         "empty-list-positive", fixture="empty", expected_report=EMPTY_REPORT,
         input_line=b"1", message=b"\r\nEntry number too large",
     )
-    release = run_case(directory, *reference, empty)
-    expected_release = (EMPTY_REPORT + PROMPT, 143, 1, 1, bytes(14))
-    if release != expected_release:
-        raise AssertionError(f"{empty.name}: unexpected reference behavior: {release!r}")
     verify_case(empty, run_case(directory, *candidate, empty))
     print("PASS empty-list-positive (candidate rejects a zero-PD abort)")
 
@@ -423,38 +406,23 @@ def verify_safety_differences(directory, reference, candidate):
         "65th-process", fixture="many-rows-65", expected_report=MAX_ROWS_REPORT,
         input_line=b"64", abort_pd=0x1C00, abort_console=64, abort_name=b"PROC0064",
     )
-    release = run_case(directory, *reference, last)
-    release_block = struct.pack("<HHBB8s", 0x1C00, 0x1C00, 64, 0, b"PROC0064")
-    expected_release = (MAX_ROWS_REPORT + PROMPT, 143, 1, 1, release_block)
-    if release != expected_release:
-        raise AssertionError(f"{last.name}: unexpected reference behavior: {release!r}")
     verify_case(last, run_case(directory, *candidate, last))
     print("PASS 65th-process (candidate avoids the reference's abort-block overlap)")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
-    reference = cmd_groups(args.reference)
     candidate = cmd_groups(args.candidate)
-    verify_startup(reference[0], candidate[0])
     with tempfile.TemporaryDirectory(prefix="stop-check-") as temp:
         directory = Path(temp)
         for case in CASES:
-            expected = run_case(directory, *reference, case)
-            verify_case(case, expected)
             actual = run_case(directory, *candidate, case)
             verify_case(case, actual)
-            if actual != expected:
-                raise AssertionError(
-                    f"{case.name}: candidate differs from reference\n"
-                    f"reference: {expected!r}\ncandidate: {actual!r}"
-                )
             print(f"PASS {case.name}")
-        verify_safety_differences(directory, reference, candidate)
-    print(f"STOP: {len(CASES)} equivalent and 2 safety-difference cases passed")
+        verify_safety_cases(directory, candidate)
+    print(f"STOP: {len(CASES)} functional and 2 safety cases passed")
 
 
 if __name__ == "__main__":

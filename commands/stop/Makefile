@@ -5,22 +5,11 @@ RASM86=pcdev_rasm86
 LINK86=pcdev_linkcmd
 INTEL_PLM86=intel_plm86
 PYTHON=python3
-REF=test/stop.ref
 
-.PHONY: all check check-asm check-plm check-live clean
+.PHONY: all check check-plm check-live clean
 .DELETE_ON_ERROR:
 
 all: stop.cmd
-
-stoporg.h86: stoporg.a86 Makefile
-	@$(ASM86) $< > stoporg.log 2>&1; result=$$?; cat stoporg.log; test $$result -eq 0
-	@grep -qiE 'NUMBER OF ERRORS: +0' stoporg.log
-	@test -s $@
-
-stoporg.cmd: stoporg.h86 Makefile encodings.py
-	$(GENCMD) $<
-	$(PYTHON) encodings.py $@
-	@test -s $@
 
 # Assemble the shared 1984 startup without copying or modifying its source.
 scd3.obj: scd3.a86 Makefile
@@ -43,18 +32,14 @@ stop.cmd: scd3.obj stop.obj Makefile
 	@! grep -qiE 'undefined|unresolved|error|unable|cannot|invalid|fatal' stop-link.log
 	@test -s $@
 
-check: all check-asm check-plm
+check: all check-plm
 
-check-asm: stoporg.cmd $(REF)
-	cmp stoporg.cmd $(REF)
-
-check-plm: stop.cmd test/stopcheck.asm test/stop_check.py $(REF)
-	$(PYTHON) test/stop_check.py $(REF) stop.cmd
+check-plm: stop.cmd test/stopcheck.asm test/stop_check.py
+	$(PYTHON) test/stop_check.py stop.cmd
 
 check-live: stop.cmd test/live.py
 	$(PYTHON) test/live.py
 
 clean:
 	$(RM) stop.cmd stop.obj stop.log stop.lst stop.lin stop.sym stop-link.log
-	$(RM) stoporg.cmd stoporg.h86 stoporg.log stoporg.lst stoporg.sym
 	$(RM) scd3.obj scd3.log

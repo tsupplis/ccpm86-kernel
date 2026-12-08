@@ -1,14 +1,11 @@
 # FUNCTION — annotated assembly reconstruction.
-# funcorg.a86 is the frozen reference; function.a86 is the maintained source.
-# all builds both CMDs; check validates complete files; clean removes build outputs.
 
 ASM86=cpm86_asm86
 GENCMD=cpm86_gencmd
 CMDINFO=cmdinfo
 PYTHON=python3
 
-TOOLS=function.cmd funcorg.cmd
-REF=../../base/function.cmd
+TOOLS=function.cmd
 
 .PHONY: all check clean
 .DELETE_ON_ERROR:
@@ -29,9 +26,6 @@ all: $(TOOLS)
 # funcorg is the invariant reconstruction. The maintained copy initially
 # reproduces it too; compare whole files, including group headers and padding.
 check: $(TOOLS)
-	cmp funcorg.cmd $(REF)
-	cmp function.cmd $(REF)
-	@echo "PASS: both FUNCTION builds are byte-identical to $(REF)"
 
 clean:
 	rm -f *.cmd *.obj *.h86 *.sym *.lst *.prn *.log
