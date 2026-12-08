@@ -11,10 +11,10 @@ multitasking CP/M-80 environment.** Unmodified 8080 CP/M 2.2 applications can
 run on separate consoles alongside native CP/M-86 commands. The PC-MODE
 edition can also run supported DOS programs at the same time.
 
-On an 8086 or 8088, or when Z80 code needs to be executed `RUNZ80 NAME.COM` runs CP/M 2.2 
-programs using a software Z80 with a 62 KiB TPA. It ships on the 320 KiB tools disk, the
-1.44 MB native system disk and the 1.44 MB development companion.
-It is of course much slower than V20 native speed but benefit from direct OS native services.
+On an 8086 or 8088, or for software using Z80 instructions, `RUNZ80 NAME.COM`
+runs CP/M 2.2 programs with a 62 KiB TPA and native OS services. Software
+emulation is slower than V20 hardware execution. RUNZ80 ships on the 320 KiB
+tools disk and the 1.44 MB native system and development disks.
 
 Use `.zpm` to distinguish a Z80 program from a `.com` with the same base name.
 `RUNZ80 NAME` tries `NAME.ZPM` first and falls back to `NAME.COM` if absent.
@@ -194,19 +194,21 @@ B>RDR [KEYS.IN,PIP.LOG] PIP.CMD
 handles their console calls itself. Only the console of the caller is
 affected. See `HELP PUT`, `HELP GET` and `HELP RDR`.
 
-## Distributions
+## Memory requirements
 
 Both bootable kernel editions require **640 KiB of conventional RAM**. They
 load at segment `0400h`, with the application pool above the resident system.
 
-| Kernel edition | Conventional RAM required | Application memory available | `memmax` per native process |
-| --- | ---: | ---: | ---: |
+| Edition | Conventional RAM | Application memory | Per-process limit |
+| --- | --- | --- | --- |
 | Native TMP | 640 KiB | 499.6 KiB | 256 KiB |
 | PC-MODE/PCTMP | 640 KiB | 473.0 KiB | 256 KiB |
 
 Available memory is the total initial pool reported by GENCCPM. Running
-programs share it. A process may receive less than `memmax` depending on free
+programs share it. A native process may receive less than its `memmax` limit depending on free
 memory and its load requirements.
+
+## Distributions
 
 | Image | Bootable | Contents |
 | --- | --- | --- |
@@ -372,25 +374,7 @@ TYPE and SDIR accept `[PAGE]`; DIR.RSP and DIR.CMD use `[P]`. TYPE also accepts
 `[P01]` through `[P23]` for shorter pages. Paging is off by default and uses
 the native pause prompt; Ctrl-C stops output. [TYPE syntax and paging details](commands/type/README.md).
 
-## Build and checks
-
-Build: [cpm86-crossdev](https://github.com/tsupplis/cpm86-crossdev), make,
-cpmtools, Python 3, Git, tar, zip. Emulators: PCE (interactive), QEMU (checks).
-The boot build requires native `h862bin` from `cpm86-cmdtools` on PATH.
-
-| Command | Result |
-| --- | --- |
-| `make` | Commands, kernel/RSPs, boot sources, four images |
-| `make -C commands/sysdisk check` | Byte-identical SYSDISK reconstruction |
-| `make check` | SYSDISK identity, source-built boot identity, every packaged file, sizes |
-| `make check-graphics` | Assembled graphics guards and adapter gates; PCE VGA/EGA/CGA, EGA monochrome and Hercules checks: pixels, palettes, graphics text/TTY and restoration |
-| `make check-hercules` | Native and DOS Hercules graphics, text/cursor/scrolling, exit restoration and plain-MDA rejection |
-| `make check-text40` | Booted 40-column text tests on CGA/EGA/VGA: cursor, wrapping, scrolling and restoration |
-| `make check-qemu` | Boot, RTC, status, switching, HELP, SDIR, SYSDISK, SETDEF, DREDIX, windows |
-| `make check-paging` | TYPE, SDIR, DIR.RSP and DIR.CMD paging, resume, Ctrl-C and default-off |
-| `make test` | Launch PCE |
-| `make dist` | `y2k-dist.zip`, `disks.zip` and the ten disk images at the repository root |
-| `make source-dist` | Sources and reference/vendor inputs; no ignored outputs |
+[Build instructions and regression checks](BUILD.md)
 
 [Source pedigree](http://www.cpm.z80.de) · [License correspondence](LICENSE.md).
 
@@ -418,19 +402,5 @@ The boot build requires native `h862bin` from `cpm86-cmdtools` on PATH.
 ## License
 
 CP/M-derived material is covered by the [CP/M license](LICENSE.md); other material uses the [MIT license](LICENSE-bis.md), unless specified otherwise in a subdirectory.
-
-### XIOS build
-
-XIOS is one loaded component assembled from three maintained modules in
-`kernel/con/xios/`: `core.a86`, `console.a86` and `devices.a86`, each including maintained functional
-`.lib` files, with explicit
-imports/exports and shared declarations. RASM86 builds three objects; LINK86
-combines them into the existing single-segment XIOS format. The other kernel
-components and their interfaces are unchanged.
-
-`make -C kernel/con xios.con xiosnat.con` builds PC-MODE and native-only
-flavours from the same sources. `pcmode.lib` retains the PC-MODE and enhanced
-keyboard settings. The build checks fixed system/header offsets and entry
-jumps before publishing either component. See `kernel/con/xios/README.md`.
 
 DATE and TOD interpret two-digit years as 1980–2079 (`00–79`: 20xx; `80–99`: 19xx).
