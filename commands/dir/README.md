@@ -26,7 +26,7 @@ This directory builds the standalone native DIR.CMD.
 
 ## Verification
 
-`python3 -B tools/option_combinations_check.py` from either project root boots
+`python3 -B tools/test_option_combinations.py` from either project root boots
 its own kernel and commands in PCE with disposable CP/M disks. It checks compact
 and separated combinations, option order, user/system selection, rejection of
 invalid input, paging and reset after Ctrl-C. The same run checks SDIR keyword

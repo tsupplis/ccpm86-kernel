@@ -224,7 +224,7 @@ memory and its load requirements.
 The consolidated 1.44MB images are included in `disks.zip` by root `make dist`.
 They use the native FEAT-compatible CP/M layout (`cpm86-1440` in diskdefs),
 not FAT. Use cpmtools with `-T raw -f cpm86-1440` directly; do not apply
-`cpm86twist.py`. All files are in user 0; system images mark BATCH SYS.
+`pack_floppy_order.py`. All files are in user 0; system images mark BATCH SYS.
 The development companion is a data disk: boot a system image in A: and
 mount it in B:. DOS tools require PC-MODE on CCP/M or CDOS. Neither
 MBASIC.CMD nor MBASIC.COM is included on the development companion.

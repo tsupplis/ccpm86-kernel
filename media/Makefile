@@ -1,6 +1,6 @@
 PYTHON ?= python3
 FORMAT = ccpm86-320
-TWIST = $(PYTHON) ../tools/cpm86twist.py
+TWIST = $(PYTHON) ../tools/pack_floppy_order.py
 CPMCP = cpmcp -f $(FORMAT)
 
 .PHONY: all test check check-media check-qemu clean
@@ -80,14 +80,14 @@ boottrack.bin: ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin
 	mv $@.tmp $@
 
 # On-demand empty physical fixture for existing tests.
-ccpm86base.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpm86base.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(TWIST) twist $@.logical.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpm86.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpm86.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm.sys startup.0 $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
@@ -98,8 +98,8 @@ ccpm86.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskm
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmtools.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(TOOLS_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpmtools.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(TOOLS_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(CPMCP) $@.logical.tmp $(TOOLS_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
@@ -108,8 +108,8 @@ ccpmtools.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/d
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmext.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(EXT_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpmext.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(EXT_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(CPMCP) $@.logical.tmp $(EXT_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
@@ -118,8 +118,8 @@ ccpmext.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dsk
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmdev.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(DEV_COMMANDS) Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpmdev.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(DEV_COMMANDS) Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(CPMCP) $@.logical.tmp $(DEV_COMMANDS) 0:
 	cpmls -F -f $(FORMAT) $@.logical.tmp '0:*.*'
@@ -127,8 +127,8 @@ ccpmdev.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dsk
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmmaint.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(MAINT_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpmmaint.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(MAINT_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm.sys startup.0 $(MAINT_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
@@ -138,8 +138,8 @@ ccpmmaint.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/d
 	$(RM) $@.logical.tmp
 
 # Alternative native TMP system, installed under the normal boot filename.
-ccpmnative.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm-native.sys $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpmnative.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm-native.sys $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm-native.sys 0:CCPM.SYS
 	$(CPMCP) $@.logical.tmp startup.0 $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) 0:
@@ -150,16 +150,16 @@ ccpmnative.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmdos.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(DOS_COMMANDS) Makefile
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpmdos.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(DOS_COMMANDS) Makefile
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(CPMCP) $@.logical.tmp $(DOS_COMMANDS) 0:
 	$(TWIST) twist $@.logical.tmp $@.tmp
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmtest.img: ../tools/mk320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs
-	$(PYTHON) ../tools/mk320.py $@.logical.tmp --format ccpm86-320 \
+ccpmtest.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs
+	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
 	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
 	$(TWIST) twist $@.logical.tmp $@
 	$(RM) $@.logical.tmp
@@ -301,7 +301,7 @@ check-media: all check-large
 check: test
 
 check-qemu: check-media
-	$(PYTHON) ../tools/boot_check.py
+	$(PYTHON) ../tools/test_ccpm86_boot.py
 
 test: ccpm86.img ccpmtools.img
 	./ccpm86

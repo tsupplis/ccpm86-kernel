@@ -69,7 +69,7 @@ enforced; it must not be represented as completed merely because it is documente
 | Partial outcomes | Completed, failed and unprocessed items remain distinguishable. | Ordered successful/failed prefixes and unprocessed suffix; failure after one item and cancellation after progress tested. No arbitrary out-of-order results. |
 | Readability | Descriptive names, consistent formatting, comments explaining decisions, no unexplained policy constants. | Named commands and bindings, expanded controller branches and documented navigation/job policy. Full interface prototypes on native and host builds; touched files use ANSI definitions. |
 | Documentation | Headers define ownership, lifetime, arguments and errors. Documentation describes actual behaviour and names outstanding gaps. | fm.h and this document; no claim of original-FM parity. |
-| Testability | Units run through injected interfaces without PCE, native libraries, replaced globals or included implementation files. | tests/views.c injects recording/failing output; Type/Copy/browser tests inject failing filesystem services. |
+| Testability | Units run through injected interfaces without PCE, native libraries, replaced globals or included implementation files. | test/views.c injects recording/failing output; Type/Copy/browser tests inject failing filesystem services. |
 | Verification | Test boundaries, failure cleanup and state transitions, not merely successful examples. Verify native compiler/ABI separately. | Host tests built with warnings as errors; Aztec native build; separate PCE suite. |
 
 ## Interface contracts

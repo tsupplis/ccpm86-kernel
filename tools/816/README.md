@@ -3,9 +3,9 @@
 Run `make`, then use a PCE build with NEC 8080 support:
 
 ```sh
-python3 tools/816/native.py --pce /path/to/pce-ibmpc --cpu v20 --hardware-media
-python3 tools/816/native.py --pce /path/to/pce-ibmpc --cpu v30
-python3 tools/816/native.py --pce /path/to/pce-ibmpc --cpu 8088
+python3 tools/816/test_816_native.py --pce /path/to/pce-ibmpc --cpu v20 --hardware-media
+python3 tools/816/test_816_native.py --pce /path/to/pce-ibmpc --cpu v30
+python3 tools/816/test_816_native.py --pce /path/to/pce-ibmpc --cpu 8088
 ```
 
 The V20/V30 runs boot the packaged native image. They exercise explicit and
@@ -50,8 +50,8 @@ output. PCE's V20 and V30 models share one 8080 implementation.
 Run from the repository root after building the native kernel and media. Use a PCE build with NEC 8080 emulation.
 
 ```sh
-python3 tools/816/check.py --pce /path/to/pce-ibmpc --cpu v20
-python3 tools/816/check.py --pce /path/to/pce-ibmpc --cpu v30
+python3 tools/816/test_816.py --pce /path/to/pce-ibmpc --cpu v20
+python3 tools/816/test_816.py --pce /path/to/pce-ibmpc --cpu v30
 ```
 
 The check rebuilds RTM and SUP in a temporary directory under `local/`, links them with the existing native system modules and boots a disposable floppy. SUP installs vectors 80h–83h after XIOS initialization. RTM sets the native-mode bit in each new process's initial FLAGS.
@@ -84,4 +84,4 @@ Boot `local/816-hardware/ccpm816.img` as A: on a V20/V30 PC or XT compatible. Th
 
 If the spin finishes before you switch back, the overlap check is inconclusive. Repeat with `RUN80 B.COM` typed on console 1 in advance and press Enter there after the spin starts. Record the CPU, clock and observed result for each check.
 
-To rebuild the floppy and rehearse both checks on PCE's V20 and V30 models, run `python3 tools/816/hardware.py --pce /path/to/pce-ibmpc`. The script publishes the image under `local/816-hardware/` after both models pass.
+To rebuild the floppy and rehearse both checks on PCE's V20 and V30 models, run `python3 tools/816/test_816_hardware.py --pce /path/to/pce-ibmpc`. The script publishes the image under `local/816-hardware/` after both models pass.

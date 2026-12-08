@@ -52,7 +52,7 @@ does not display the DOS volume name as a heading.
 PCE regressions against the OEM binaries (`base/`) run from the CDOS
 root; CCP/M uses `make check` (structural) only.
 `make check-sdir` (27 paired CP/M/FAT12 cases) and
-`tools/sdir_paths_check.py` (7 path cases). The OEM's `<6` year defect is
+`tools/test_sdir_paths.py` (7 path cases). The OEM's `<6` year defect is
 normalised.
 
 ## SYSTEM / HIDDEN selection (shared source)

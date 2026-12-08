@@ -14,7 +14,7 @@ TOOLS=initdir.cmd
 all: $(TOOLS)
 
 check: all
-	python3 ../../tools/initdir_check.py
+	python3 test/test_initdir.py
 
 initdir.cmd: initdir.obj initdira.obj diomod.obj Makefile
 	$(PLILINK86) initdir [locals],initdira,diomod

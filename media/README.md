@@ -22,7 +22,7 @@ RUNZ80 is also included on the 1.44 MB native system disk and development compan
 The consolidated 1.44MB images are included in `disks.zip` by root `make dist`.
 They use the native FEAT-compatible CP/M layout (`cpm86-1440` in diskdefs),
 not FAT. Use cpmtools with `-T raw -f cpm86-1440` directly; do not apply
-`cpm86twist.py`. All files are in user 0; system images mark BATCH SYS.
+`pack_floppy_order.py`. All files are in user 0; system images mark BATCH SYS.
 The development companion is a data disk: boot a system image in A: and
 mount it in B:. DOS tools require PC-MODE on CCP/M or CDOS. Neither
 MBASIC.CMD nor MBASIC.COM is included on the development companion.
@@ -34,7 +34,7 @@ Bootable disks also contain STARTUP.0.
 
 The seven original images are 327,680 bytes; the three 1.44MB images
 are 1,474,560 bytes. `PIP.CMD` is PIP4 with the `3.1N` banner.
-Empty filesystems are generated on demand with `mk320.py` and `mkfs.cpm`.
+Empty filesystems are generated on demand with `pack_floppy_320.py` and `mkfs.cpm`.
 The boot sources live in `commands/dskmaint`; media recipes consume their
 binaries directly. `media/boottrack.bin` is the generated 4,096-byte reference
 used by media checks and CHKCPMFS fixtures. It contains E5 fill, boot code at
@@ -60,12 +60,12 @@ system disks within 320 KB.
 | Boot | Assemble the boot sector and loader; build and verify the complete 4 KB track |
 | Reference check | Require rebuilt SYSDISK and frozen DSKMORG to match their originals byte-for-byte; run dual-OS DFORM checks |
 | Help | Compile `HELP.DAT` into indexed `HELP.HLP` |
-| Filesystem | Generate 320K with `mk320.py`, or 1.44MB with `mkfs.cpm`; install the source-built boot code |
+| Filesystem | Generate 320K with `pack_floppy_320.py`, or 1.44MB with `mkfs.cpm`; install the source-built boot code |
 | Populate | Untwist → cpmtools format `ccpm86-320` → twist back |
 | Verify | Extract and compare every packaged file; compare boot tracks with the source-built track and verify sizes |
 
 Recipes are in the Makefiles. `h862bin` from the companion `cpm86-cmdtools`
-extracts the assembled boot binaries; `../tools/cpm86twist.py` converts floppy track order.
+extracts the assembled boot binaries; `../tools/pack_floppy_order.py` converts floppy track order.
 [Maintained boot sources](../commands/dskmaint/README.md).
 Never use cpmtools directly on a physical 320 KB image: head 1 has reversed cylinder order.
 
@@ -120,7 +120,7 @@ Automated QEMU checks use snapshots and leave images unchanged.
 Inspect a generated disk:
 
 ```sh
-python3 ../tools/cpm86twist.py untwist ccpm86.img /tmp/ccpm-logical.img
+python3 ../tools/pack_floppy_order.py untwist ccpm86.img /tmp/ccpm-logical.img
 cpmls -f ccpm86-320 /tmp/ccpm-logical.img
 ```
 

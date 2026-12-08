@@ -24,38 +24,38 @@ fm.cmd: $(OBJECTS) Makefile
 %.o: %.c fm.h location.h type.h fsnative.h browser.h locpick.h copy.h backup.h mutate.h config.h print.h run.h runos.h spawn.h Makefile
 	$(ACC) $(CFLAGS) -c $<
 
-viewtest: tests/views.c view.c model.c fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/views.c view.c model.c -o $@
+viewtest: test/views.c view.c model.c fm.h
+	$(CC) $(HOSTFLAGS) -I. test/views.c view.c model.c -o $@
 
-typetest: tests/type.c type.c type.h location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/type.c type.c -o $@
+typetest: test/type.c type.c type.h location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/type.c type.c -o $@
 
-fstest: tests/fsnative.c fsnative.c fsnative.h copy.h location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/fsnative.c fsnative.c mutate.c -o $@
+fstest: test/fsnative.c fsnative.c fsnative.h copy.h location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/fsnative.c fsnative.c mutate.c -o $@
 
-browtest: tests/browser.c browser.c locpick.c type.c metadata.c copy.c ui.c model.c control.c fm.h browser.h location.h type.h copy.h
-	$(CC) $(HOSTFLAGS) -I. tests/browser.c browser.c locpick.c type.c metadata.c copy.c backup.c mutate.c print.c run.c ui.c model.c control.c -o $@
+browtest: test/browser.c browser.c locpick.c type.c metadata.c copy.c ui.c model.c control.c fm.h browser.h location.h type.h copy.h
+	$(CC) $(HOSTFLAGS) -I. test/browser.c browser.c locpick.c type.c metadata.c copy.c backup.c mutate.c print.c run.c ui.c model.c control.c -o $@
 
-copytest: tests/copy.c copy.c copy.h location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/copy.c copy.c -o $@
+copytest: test/copy.c copy.c copy.h location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/copy.c copy.c -o $@
 
-copyfst: tests/copyfs.c fsnative.c fsnative.h copy.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/copyfs.c fsnative.c mutate.c -o $@
+copyfst: test/copyfs.c fsnative.c fsnative.h copy.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/copyfs.c fsnative.c mutate.c -o $@
 
-metatest: tests/metadata.c metadata.c location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/metadata.c metadata.c -o $@
+metatest: test/metadata.c metadata.c location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/metadata.c metadata.c -o $@
 
-cfgtest: tests/config.c config.c ui.c model.c config.h location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/config.c config.c ui.c model.c -o $@
+cfgtest: test/config.c config.c ui.c model.c config.h location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/config.c config.c ui.c model.c -o $@
 
-keytest: tests/keys.c keys.c fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/keys.c keys.c -o $@
+keytest: test/keys.c keys.c fm.h
+	$(CC) $(HOSTFLAGS) -I. test/keys.c keys.c -o $@
 
 check-arch:
-	$(PYTHON) tests/arch.py
+	$(PYTHON) test/arch.py
 
-laytest: tests/layout.c config.c ui.c model.c view.c control.c canvas.c fm.h config.h
-	$(CC) $(HOSTFLAGS) -I. tests/layout.c config.c ui.c model.c view.c control.c canvas.c -o $@
+laytest: test/layout.c config.c ui.c model.c view.c control.c canvas.c fm.h config.h
+	$(CC) $(HOSTFLAGS) -I. test/layout.c config.c ui.c model.c view.c control.c canvas.c -o $@
 
 check-host: spawntst backostst backtest screentst printtst runostst runtest mutatest laytest check-arch keytest cfgtest metatest copyfst copytest browtest viewtest typetest fstest
 	./spawntst
@@ -82,26 +82,26 @@ check: all type.o fsnative.o check-host
 clean:
 	$(RM) *.o *.obj *.cmd *.log *.sym *.map *.mp? spawntst viewtest typetest fstest browtest copytest copyfst metatest cfgtest keytest laytest mutatest runtest runostst printtst screentst backtest backostst
 
-mutatest: tests/mutation.c mutate.c mutate.h location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/mutation.c mutate.c -o $@
+mutatest: test/mutation.c mutate.c mutate.h location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/mutation.c mutate.c -o $@
 
-runtest: tests/run.c run.c run.h location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/run.c run.c -o $@
+runtest: test/run.c run.c run.h location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/run.c run.c -o $@
 
-runostst: tests/runos.c runos.c runos.h spawn.h fsnative.h
-	$(CC) $(HOSTFLAGS) -I. tests/runos.c runos.c -o $@
+runostst: test/runos.c runos.c runos.h spawn.h fsnative.h
+	$(CC) $(HOSTFLAGS) -I. test/runos.c runos.c -o $@
 
-printtst: tests/print.c print.c print.h location.h fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/print.c print.c -o $@
+printtst: test/print.c print.c print.h location.h fm.h
+	$(CC) $(HOSTFLAGS) -I. test/print.c print.c -o $@
 
-screentst: tests/screen.c native.c keys.c fm.h
-	$(CC) $(HOSTFLAGS) -I. tests/screen.c native.c keys.c -o $@
+screentst: test/screen.c native.c keys.c fm.h
+	$(CC) $(HOSTFLAGS) -I. test/screen.c native.c keys.c -o $@
 
-backtest: tests/backup.c backup.c backup.h mutate.c
-	$(CC) $(HOSTFLAGS) -I. tests/backup.c backup.c mutate.c -o $@
+backtest: test/backup.c backup.c backup.h mutate.c
+	$(CC) $(HOSTFLAGS) -I. test/backup.c backup.c mutate.c -o $@
 
-backostst: tests/backos.c backupos.c backup.h fsnative.h
-	$(CC) $(HOSTFLAGS) -I. tests/backos.c backupos.c -o $@
+backostst: test/backos.c backupos.c backup.h fsnative.h
+	$(CC) $(HOSTFLAGS) -I. test/backos.c backupos.c -o $@
 
-spawntst: tests/spawn.c spawn.c spawn.h
-	$(CC) $(HOSTFLAGS) -I. tests/spawn.c spawn.c -o $@
+spawntst: test/spawn.c spawn.c spawn.h
+	$(CC) $(HOSTFLAGS) -I. test/spawn.c spawn.c -o $@

@@ -25,4 +25,4 @@ clean:
 # Validate the command and execute its reader/directive regression scenarios.
 check: all
 	@set -e; for file in $(TOOLS); do $(CMDINFO) $$file; done
-	python3 ../../tools/submit_check.py
+	python3 test/test_submit.py

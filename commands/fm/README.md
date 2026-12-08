@@ -57,8 +57,8 @@ Subsets, directory slots, Type and Copy use the filesystem adapter.
 ```
 make                       # Aztec 4.3 FM.CMD
 make check                 # native build + all host contract suites
-python3 tests/browse.py      # CDOS-specific FAT/CP/M PCE regression
-python3 tests/compat.py --cdos /path/to/cdos41-kernel --ccpm /path/to/ccpm86-kernel
+python3 test/browse.py      # CDOS-specific FAT/CP/M PCE regression
+python3 test/compat.py --cdos /path/to/cdos41-kernel --ccpm /path/to/ccpm86-kernel
 ```
 
 `compat.py` uses one FM binary across CDOS, CCP/M PCTMP and CCP/M TMP.
@@ -128,7 +128,7 @@ verifies both output files, as well as recalling a stored FAT location.
 
 Real mode reads `FM.CFG` from the current location, falling back to the system drive, user 0
 (or its FAT root) when it cannot open that file. It accepts the eight colour
-assignments in the reference `tests/fm.cfg`, with original colour numbering, case-insensitive
+assignments in the reference `test/fm.cfg`, with original colour numbering, case-insensitive
 keywords and significant spacing. CR/LF, Ctrl-Z and an unterminated final line
 are accepted. Colours outside 0–15 and oversized lines are ignored. A read or
 close failure keeps defaults. Invalid layout or alternate OVPMODE produces a warning.
@@ -192,7 +192,7 @@ writers; final file locking and operation errors remain the kernel's responsibil
 The selection snapshot remains stable until the sequence ends.
 
 `make check` includes mutation lifecycle tests. Native mutation acceptance:
-`FM_TEST_MUTATIONS=1 python3 tests/browse.py` (disposable disks only).
+`FM_TEST_MUTATIONS=1 python3 test/browse.py` (disposable disks only).
 
 ## External programs
 
@@ -215,7 +215,7 @@ Esc cancels before launch; once running, the child owns keyboard interaction.
 Edit uses an external DREDIX, not a built-in editor. Disk operations and their
 confirmations belong to DCOPY/DFORM; FM adds no separate formatting logic.
 
-`FM_TEST_RUN=1 python3 tests/browse.py` uses one disposable emulator session.
+`FM_TEST_RUN=1 python3 test/browse.py` uses one disposable emulator session.
 The utility routes use harmless probe programs, so this test cannot format a disk.
 
 Verified: CMD and DOS EXE launch/return, F5/F6/F1 and both disk-action routes,
@@ -236,7 +236,7 @@ Free Memory invokes `STOP.CMD` through the shared launcher, matching the origina
 FM action. It does not add a separate memory manager.
 
 `make check` covers printer conversion, selection, errors and cancellation.
-`FM_TEST_ACTIONS=1 python3 tests/browse.py` checks actual printer bytes and the
+`FM_TEST_ACTIONS=1 python3 test/browse.py` checks actual printer bytes and the
 STOP launch route in one disposable emulator session.
 
 Backup and Set Up System are implemented. Exact historical dialog parity and
@@ -296,7 +296,7 @@ These compare the preceding FMVIEW build, not the historical FM.
 
 `make check` passes, including directory paging, source/mark preservation during
 Copy selection, bookmark clearing, label state and normal-colour arrow gutters.
-The combined `tests/uilive.py` PCE pass verified listings, details, location
+The combined `test/uilive.py` PCE pass verified listings, details, location
 selection, cancellation, Copy picker and bookmark store/return/clear. It uses
 `FM_TEST_FIXTURE` and disposable disk copies. The first attempt used an incorrect
 PCE Escape key name; the corrected combined run passed.

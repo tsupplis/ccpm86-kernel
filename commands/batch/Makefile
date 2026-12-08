@@ -23,11 +23,11 @@ all: $(TOOLS)
 %.h86: %.a86 Makefile
 	$(ASM86) $<
 
-# The frozen build must match base. check.py checks the maintained build against
+# The frozen build must match base. test/check.py checks the maintained build against
 # only the documented patch-area, USER/PAUSE and alias changes; all other bytes match.
-check: $(TOOLS) check.py
+check: $(TOOLS) test/check.py
 	cmp batorg.cmd $(REF)
-	$(PYTHON) check.py
+	$(PYTHON) test/check.py
 
 clean:
 	rm -f *.cmd *.obj *.h86 *.sym *.lst *.prn *.log

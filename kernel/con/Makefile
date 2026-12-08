@@ -12,8 +12,8 @@ all: $(SNIPPETS)
 
 # Three independent XIOS modules; fixed ABI checked before publication.
 XIOS_SOURCES=$(wildcard xios/*.a86 xios/*.inc xios/*.lib xios/*.json)
-xios.con xiosnat.con: xios/pcdisks.lib $(XIOS_SOURCES) pcmode.lib ../../tools/build_xios.py
-	python3 ../../tools/build_xios.py $(basename $@)
+xios.con xiosnat.con: xios/pcdisks.lib $(XIOS_SOURCES) pcmode.lib ../../tools/build_ccpm86_xios.py
+	python3 ../../tools/build_ccpm86_xios.py $(basename $@)
 	@cmdinfo $@
 
 bdos.obj: $(wildcard *.bdo) uda.cic xioscb.def

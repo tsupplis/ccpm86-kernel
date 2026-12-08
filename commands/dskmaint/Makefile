@@ -58,7 +58,7 @@ check-dsk: dskmaint.cmd dskmorg.cmd $(IMAGES)
 	cmp dskmorg.cmd $(REF)
 	@echo 'PASS: CCP/M DSKMORG matches all groups, headers and padding'
 check-live: check
-	python3 -B tests/live.py
+	python3 -B test/live.py
 
 clean:
 	rm -f *.cmd *.obj *.h86 *.lst *.sym *.log *.bin.boot *.mp? *.lnk

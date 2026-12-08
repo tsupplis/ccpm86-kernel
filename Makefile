@@ -22,8 +22,8 @@ chkcpmfs-live-images: kernel
 
 check: all
 	$(MAKE) -C commands/disk check
-	python3 tools/disk_xios_unit_check.py
-	python3 tools/graphics_unit_check.py
+	python3 tools/test_disk_xios_unit.py
+	python3 tools/test_graphics_unit.py ccpm86
 	$(MAKE) -C commands/sysdisk check
 	$(MAKE) -C commands/batch check
 	$(MAKE) -C commands/chkcpmfs check-bdos
@@ -31,7 +31,7 @@ check: all
 
 check-paging: all
 	$(MAKE) -C media ccpm86base.img
-	python3 tools/paging_check.py
+	python3 tools/test_paging.py
 
 check-qemu: all
 	$(MAKE) -C media check-qemu
@@ -76,32 +76,32 @@ clean:
 
 .PHONY: check-wmenu
 check-wmenu: all
-	python3 tools/wmenu_check.py
+	python3 tools/test_ccpm86_wmenu.py
 
 .PHONY: check-window
 check-window: all
 	$(MAKE) -C commands/window check livetest.cmd
-	python3 tools/wmenu_check.py
-	python3 tools/wmenu_check.py ccpmnative.img
+	python3 tools/test_ccpm86_wmenu.py
+	python3 tools/test_ccpm86_wmenu.py ccpmnative.img
 
 .PHONY: check-batch-live
 check-batch-live: all
-	python3 tools/batch_check.py
+	python3 commands/batch/test/test_batch.py
 
 # Same independent loader fixtures in CCP/M and CDOS; disposable PCE disks only.
 .PHONY: check-exe
 check-exe: all
-	python3 tools/exe_header_check.py
+	python3 tools/test_exe_header.py
 
 # Enhanced EGA/VGA drawing; NASM fixtures and disposable PCE disks only.
 .PHONY: check-graphics
 check-graphics: all
-	python3 tools/graphics_unit_check.py
-	python3 tools/graphics_check.py
-	python3 tools/graphics_check.py ega
-	python3 tools/graphics_check.py cga
-	python3 tools/graphics_check.py egamono
-	python3 tools/graphics_check.py hgc
+	python3 tools/test_graphics_unit.py ccpm86
+	python3 tools/test_ccpm86_graphics.py
+	python3 tools/test_ccpm86_graphics.py ega
+	python3 tools/test_ccpm86_graphics.py cga
+	python3 tools/test_ccpm86_graphics.py egamono
+	python3 tools/test_ccpm86_graphics.py hgc
 
 # Raw floppy maintenance checks; live tests use disposable images only.
 .PHONY: check-disk check-disk-live
@@ -109,28 +109,28 @@ check-disk:
 	$(MAKE) -C commands/disk check
 
 check-disk-live: all
-	python3 tools/disk_live_check.py
+	python3 tools/test_ccpm86_disk_commands_live.py
 
 .PHONY: check-options
 check-options: all
-	python3 -B tools/option_combinations_check.py
+	python3 -B tools/test_option_combinations.py
 
 .PHONY: check-text40
 check-text40: all
-	python3 tools/graphics_check.py cga text40
-	python3 tools/graphics_check.py ega text40
-	python3 tools/graphics_check.py vga text40
-	python3 tools/graphics_check.py cga text40native
-	python3 tools/graphics_check.py ega text40native
-	python3 tools/graphics_check.py vga text40native
+	python3 tools/test_ccpm86_graphics.py cga text40
+	python3 tools/test_ccpm86_graphics.py ega text40
+	python3 tools/test_ccpm86_graphics.py vga text40
+	python3 tools/test_ccpm86_graphics.py cga text40native
+	python3 tools/test_ccpm86_graphics.py ega text40native
+	python3 tools/test_ccpm86_graphics.py vga text40native
 
 .PHONY: check-hercules
 check-hercules: all
-	python3 tools/graphics_unit_check.py
-	python3 tools/graphics_check.py hgc hercules
-	python3 tools/graphics_check.py mda hercules
-	python3 tools/graphics_check.py hgc
-	python3 tools/graphics_check.py mda
+	python3 tools/test_graphics_unit.py ccpm86
+	python3 tools/test_ccpm86_graphics.py hgc hercules
+	python3 tools/test_ccpm86_graphics.py mda hercules
+	python3 tools/test_ccpm86_graphics.py hgc
+	python3 tools/test_ccpm86_graphics.py mda
 
 .PHONY: check-stop check-stop-live
 check-stop:
@@ -143,4 +143,4 @@ check-stop-live: all
 .PHONY: check-hd-capacity
 check-hd-capacity: kernel
 	$(MAKE) -C commands/hdmaint check
-	python3 tools/hd_capacity_check.py
+	python3 tools/test_hd_capacity.py

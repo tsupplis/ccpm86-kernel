@@ -8,7 +8,7 @@ User-facing commands and key bindings are documented in README.md and HELP.
 
 DATE.CMD and TOD.CMD interpret 00–79 as 2000–2079 and 80–99 as
 1980–1999, matching CDOS. The 1978 day-count epoch remains unchanged.
-`tools/dateshrt.py` tests all 100 short years plus leap days against each
+`tools/test_date_shortcuts.py` tests all 100 short years plus leap days against each
 linked command with a private clock. HELP documents the same window.
 
 ## Console and CCP/TMP
@@ -57,7 +57,7 @@ linked command with a private clock. HELP documents the same window.
   the system drive selected by GENCCPM. Hard-disk startup selects the BIOS boot
   disk after the installed floppies (normally C:), avoiding an erroneous B:
   selection after successful hard-disk login. Temporary-drive configuration is
-  unchanged by hard-disk login. `python3 tools/bootdrv.py` checks the built XIOS
+  unchanged by hard-disk login. `python3 tools/test_boot_drive.py` checks the built XIOS
   startup routines with synthetic BIOS geometry and disk-login results.
 - BIOS RTC startup and time-setting support preserve the software-clock fallback
   and required interrupt vectors. Date display/input handles century rollover.
@@ -317,7 +317,7 @@ to do nothing. The tools now repaint the virtual-console attributes and redraw
 the window (`RECOLOR`, ported from the Concurrent DOS 4.1 tools). This is a
 tools-only fix: the kernel, PCTMP and TMP are unchanged. The live check runs
 every displayed menu command and passes under both PCTMP (`ccpm86.img`) and
-native TMP (`python3 tools/wmenu_check.py ccpmnative.img`).
+native TMP (`python3 tools/test_ccpm86_wmenu.py ccpmnative.img`).
 
 ## Shared WINDOW/WMENU sources
 
@@ -379,7 +379,7 @@ this complete bounded-reader correction, including image and relocation
 bounds. It is retained as the reference model; no duplicate reader is added.
 Its per-console CODE sidecars preserve the reconstructed DATA layout.
 
-Both independent projects contain the same local `tools/exe_header_check.py`
+Both independent projects contain the same local `tools/test_exe_header.py`
 and `kernel/rsp3/tests/exe_header.asm` fixtures. `make check-exe` exercises
 32/48/64/80/96/112/128/144/256/512/528/65552-byte headers, a >64-KiB image,
 both full-final-page conventions, relocation, nonzero CS:IP, final image bytes,

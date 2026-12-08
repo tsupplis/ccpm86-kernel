@@ -40,7 +40,7 @@ local/**
 /commands/dskmaint/*.bin
 /commands/dskmaint/*.inc
 /commands/dform/*.inc
-/commands/dform/tests/__pycache__/
+/commands/dform/test/__pycache__/
 
 /commands/helphlp/help.hlp
 /kernel/sysgen/ccpm.old
