@@ -202,7 +202,7 @@ def boot(folder, system, system_image, target, drive="B", *, initially_read_only
 
     if system == "cpm86":
         config = (ROOT / "cpm86-320.cfg").read_text()
-        config = replace_required(config, 'path = "rom"', f'path = "{ROOT / "rom"}"')
+        config = replace_required(config, 'path = "rom"', f'path = "{MEDIA / "rom"}"')
         system_name, target_name = "cpm86-320-at.img", "cpm86-320-dev.img"
     else:
         config_name = "cdos86.cfg" if system == "cdos" else "ccpm86.cfg"

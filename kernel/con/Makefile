@@ -56,9 +56,11 @@ clean:
 
 # The shared disk definition remains in 128-byte records; P emits native
 # 512-byte-sector DPBs. GENDEF owns the conversion, not the XIOS builder.
-GENDEF_SOURCES=$(wildcard ../../commands/gendef/*.plm ../../commands/gendef/*.a86 ../../commands/gendef/*.plb ../../commands/gendef/*.lit) ../../commands/gendef/Makefile
-../../commands/gendef/gendef.cmd: $(GENDEF_SOURCES)
-	$(MAKE) -C ../../commands/gendef
+.PHONY: FORCE_GENDEF
+FORCE_GENDEF:
+
+../../commands/gendef/gendef.cmd: FORCE_GENDEF
+	$(MAKE) -C ../../commands/gendef gendef.cmd
 
 xios/pcdisks.lib: xios/pcdisks.def ../../commands/gendef/gendef.cmd Makefile
 	cd xios && emu2 ../../../commands/gendef/gendef.cmd pcdisks '$$BCP'
