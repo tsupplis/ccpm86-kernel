@@ -61,7 +61,24 @@ def prepare(work, application, pcmode):
         (work / "input.dat").write_bytes(bytes((n + user * 43) % 256 for n in range(128)))
         run(work, "cpmcp", "-f", "ccpm86-320", "logical", "input.dat", f"{user}:input.dat")
     run(work, "cpmcp", "-f", "ccpm86-320", "logical", "fileio.com", "1:fileio.com")
+    if not pcmode:
+        # Only the program is shared. Its input and output belong to user 2.
+        run(work, "cpmcp", "-f", "ccpm86-320", "logical", "fileio.com", "0:public.com")
+        run(work, "cpmchattr", "-f", "ccpm86-320", "logical", "s", "0:public.com")
+        (work / "input.dat").write_bytes(bytes((n + 86) % 256 for n in range(128)))
+        run(work, "cpmcp", "-f", "ccpm86-320", "logical", "input.dat", "2:input.dat")
     run(work, "python3", twist, "twist", "logical", "ccpmtools.img")
+
+
+def native_user0_launch(m):
+    m.command("user 2")
+    m.wait("2B>", prompt="2B>")
+    m.command("public")
+    m.wait("2B>public\nRECORD READY")
+    m.send("key x")
+    m.wait("RECORD CLOSED", prompt="2B>")
+    m.command("user 0")
+    m.wait("User Number = 0", prompt="B>")
 
 
 def memory_recovery(m):
@@ -321,6 +338,7 @@ def test(m, cpu, application, pcmode, npx):
             switch_console(m, 0)
         m.send("key x")
         m.wait("RECORD CLOSED", prompt=True)
+    native_user0_launch(m)
     if application:
         m.command("vtl2.com")
         m.wait("OK")
@@ -330,7 +348,7 @@ def test(m, cpu, application, pcmode, npx):
     m.process.wait(timeout=10)
     work = m.dump.parent
     run(work, "python3", ROOT / "tools/pack_floppy_order.py", "untwist", "ccpmtools.img", "result")
-    for user in (0, 1):
+    for user in (0, 1, 2):
         run(work, "cpmcp", "-f", "ccpm86-320", "result", f"{user}:output.dat", "readback")
         assert (work / "readback").read_bytes() == bytes((n + user * 43) % 256 for n in range(128))
 

@@ -101,7 +101,7 @@ if guest816
         cmp guest_cpu,0 ! jne guest_measure
         mov cx,e_neednec ! jmp guest_load_error
 guest_measure:
-        mov dx,offset lod_fcb ! mov cx,35 ! call osif
+        call guest_file_size
         cmp bx,0ffffh ! jne guest_size
         mov cx,e_bad_read ! jmp guest_load_error
 guest_size:
@@ -820,6 +820,21 @@ xfer_n: shl ax,1 ! shl ax,1 ! shl ax,1
 	add ldt_fstrt[bx],ax
 	sub ldt_flen[bx],ax
 	jmp rd_first
+
+if guest816
+guest_file_size:
+        ; Function 35 scans the current user area. OPEN marks F8' when it
+        ; resolves a user-0 SYS file. Size that file under its owner, then
+        ; restore the caller on success or error. DRD uses the open FCB.
+        mov bx,offset lod_fcb ! mov dx,bx ! mov cx,35
+        test byte ptr fcb_name+7[bx],080h ! jnz guest_size_user0
+        jmp osif
+guest_size_user0:
+        mov si,rlr ! mov al,p_user[si] ! push ax ! push si
+        mov p_user[si],0 ! call osif
+        pop si ! pop ax ! mov p_user[si],al
+        ret
+endif
 
 drd:
 ;	input:	AX = Record Number
