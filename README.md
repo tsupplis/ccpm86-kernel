@@ -214,14 +214,14 @@ memory and its load requirements.
 | --- | --- | --- |
 | `ccpm86.img` | Yes | PC-MODE/PCTMP kernel and core commands listed below |
 | `ccpmnative.img` | Yes | Native TMP kernel and the same core commands |
-| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80, RUNZ80; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
+| `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80, RUNZ80, VER; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
 | `ccpmext.img` | No | FM, DREDIX with HELP.EDX and LSN.EDX, PUT, GET, RDR, SYSTAT, PIP |
 | `ccpmmaint.img` | Yes | PC-MODE/PCTMP kernel, DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT, INITDIR, CONFIG, FUNCTION, SETUP, STOP, TOD, PIP |
 | `ccpmdev.img` | No | RASM86, LINK86, LIB86, XREF86, SID86, CBAS86, CRUN86, PBASIC, MBASIC.CMD, ASM80, HEXCOM |
 | `ccpmdos.img` | No | MSMASM.EXE, MSLIB.EXE, MSLINK.EXE, EXE2BIN.EXE, MBASIC.COM |
 | `ccpm86-1440.img` | Yes | 1.44MB PC-MODE/PCTMP: consolidated system, maintenance, extensions and native/DOS development tools; DOS MBASIC remains on ccpmdos.img |
 | `ccpmnative-1440.img` | Yes | 1.44MB native TMP: consolidated system, maintenance, extensions and native development tools; no DOS executables |
-| `ccpmdev-1440.img` | No | 1.44MB development companion: native assembler/linker/librarian/debugger and BASIC compiler tools, DOS Microsoft assembler/linker/librarian, source-built development commands and PIP; no MBASIC |
+| `ccpmdev-1440.img` | No | 1.44MB development companion: native assembler/linker/librarian/debugger and BASIC compiler tools, DOS Microsoft assembler/linker/librarian, source-built development commands, VER and PIP; no MBASIC |
 
 The consolidated 1.44MB images are included in `disks.zip` by root `make dist`.
 They use the native FEAT-compatible CP/M layout (`cpm86-1440` in diskdefs),
@@ -234,7 +234,9 @@ MBASIC.CMD nor MBASIC.COM is included on the development companion.
 Core commands: BATCH, CHSET, DATE, ED, ERA, HELP with HELP.HLP, PCETIME,
 PIP, SDIR, SET, SETDEF, SHOW, SUBMIT, SYSDISK and TYPE. REN and RUN80 are on
 the tools disk for the 320 KiB PC-MODE edition and on the native and 1.44 MB system disks.
-Bootable disks also contain STARTUP.0.
+VER ships on both native boot disks. For PC-MODE, use B:VER from the
+320 KiB tools disk or the 1.44 MB development companion. HELP VER is on
+all four system disks. Bootable disks also contain STARTUP.0.
 
 `make dist` places the images above and `disks.zip` containing all ten at the repository root.
 
@@ -300,6 +302,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `setdef` | Display/change the per-console command drive list; fixed system fallback | — | New, Source-built `SETDEF.CMD`; local kernel extension |  |
 | `stop` | List processes and request termination | — | Ported from the maintained CDOS reconstruction; standard CCP/M 3.1 services |  |
 | `submit` | Run batch command files | — | Recompiled from CCP/M-86 3.1 and adapted |  |
+| `ver` | Report the OS, BDOS version, machine family, PC-MODE when active, and memory (largest allocatable block / conventional RAM, in KiB) | — | Standalone ASM86 command on both native boot disks and the PC-MODE companion disks |  |
 | `sysdisk` | Display or change the system drive; TMP built-in and standalone tool | — | TMP built-in + standalone `SYSDISK.CMD` recompiled from CCP/M-86 3.1 and adapted; byte-identical CMD reconstruction |  |
 | `systat` | Inspect processes and system resources | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `tod` | Display or set date and time | — | Recompiled from MP/M-86 2.1 and adapted, Y2K patched |  |

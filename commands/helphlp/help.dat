@@ -2094,6 +2094,17 @@
     A>USER 15
     A>USER 7
 
+///1VER
+    Syntax:
+
+    VER
+
+    Explanation:
+
+    Display the OS, BDOS version, machine family and PC-MODE when active.
+    Memory (limit/avail) gives the largest allocatable block and total
+    conventional RAM in KiB. A question mark means the query failed.
+
 ///1VCMODE
     Syntax:
 

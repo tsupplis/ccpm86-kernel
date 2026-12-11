@@ -10,7 +10,7 @@ LARGE_IMAGES = ccpm86-1440.img ccpmnative-1440.img ccpmdev-1440.img
 IMAGES = $(SMALL_IMAGES) $(LARGE_IMAGES)
 all: boottrack.bin $(IMAGES)
 
-SYSTEM_COMMANDS = ../commands/chset/chset.cmd ../commands/date/date.cmd \
+SYSTEM_COMMANDS = ../commands/ver/ver.cmd ../commands/chset/chset.cmd ../commands/date/date.cmd \
     ../commands/era/era.cmd \
     ../commands/help/help.cmd ../commands/helphlp/help.hlp \
     ../commands/ed/ed.cmd ../commands/ren/ren.cmd \
@@ -20,8 +20,8 @@ SYSTEM_COMMANDS = ../commands/chset/chset.cmd ../commands/date/date.cmd \
     ../commands/sysdisk/sysdisk.cmd \
     ../commands/run80/run80.cmd ../commands/setdef/setdef.cmd ../commands/batch/batch.cmd
 
-# Two utilities ship on the tools disk for the 320 KiB PC-MODE edition.
-PC_TOOLS = ../commands/ren/ren.cmd ../commands/run80/run80.cmd
+# These utilities ship on the tools disk for the 320 KiB PC-MODE edition.
+PC_TOOLS = ../commands/ver/ver.cmd ../commands/ren/ren.cmd ../commands/run80/run80.cmd
 PC_SYSTEM_COMMANDS = $(filter-out $(PC_TOOLS),$(SYSTEM_COMMANDS))
 
 # Remaining original system utilities are selected explicitly.
@@ -201,14 +201,14 @@ ccpm86-1440.img: ../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMAND
 	cpmls -T raw -F -f cpm86-1440 $@.tmp '0:*.*'
 	mv $@.tmp $@
 
-ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys $(RUNZ80) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
+ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
 	$(PYTHON) -c "import sys; sys.stdout.buffer.write(b'\xe5' * 1474560)" > $@.tmp
 	mkfs.cpm -f cpm86-1440 $@.tmp
 	dd if=../commands/dskmaint/bootsect.bin of=$@.tmp bs=1 conv=notrunc 2>/dev/null
 	printf '\001\220' | dd of=$@.tmp bs=1 seek=510 conv=notrunc 2>/dev/null
 	dd if=../commands/dskmaint/loader.bin of=$@.tmp bs=1 seek=2304 conv=notrunc 2>/dev/null
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../kernel/sysgen/ccpm-native.sys 0:CCPM.SYS
-	cpmcp -T raw -f cpm86-1440 $@.tmp $(RUNZ80) $(LARGE_COMMANDS) startup.0 0:
+	cpmcp -T raw -f cpm86-1440 $@.tmp ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0 0:
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmchattr -T raw -f cpm86-1440 $@.tmp s 0:BATCH.CMD
 	cpmls -T raw -F -f cpm86-1440 $@.tmp '0:*.*'
@@ -216,7 +216,7 @@ ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys $(RUNZ80) $(LARGE_COMMANDS
 
 
 # Development companion: native and DOS toolchains, deliberately no MBASIC.
-DEV1440_COMMANDS = $(RUNZ80) ../dev/rasm86.cmd ../dev/link86.cmd ../dev/lib86.cmd \
+DEV1440_COMMANDS = ../commands/ver/ver.cmd $(RUNZ80) ../dev/rasm86.cmd ../dev/link86.cmd ../dev/lib86.cmd \
     ../dev/xref86.cmd ../dev/sid86.cmd ../dev/cbas86.cmd ../dev/crun86.cmd \
     ../dev/pbasic.cmd ../dev/exe2bin.exe ../dev/mslib.exe ../dev/mslink.exe \
     ../dev/msmasm.exe ../commands/asm80/asm80.cmd ../commands/asm86/asm86.cmd \
@@ -242,7 +242,7 @@ check-large: $(LARGE_IMAGES)
 	    case $$image in \
 	      ccpmdev-1440.img) sources='$(DEV1440_COMMANDS) ../commands/pip/pip4.cmd' ;; \
 	      ccpm86-1440.img) sources='../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
-	      ccpmnative-1440.img) sources='../kernel/sysgen/ccpm-native.sys $(RUNZ80) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
+	      ccpmnative-1440.img) sources='../kernel/sysgen/ccpm-native.sys ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
 	    esac; \
 	    for source in $$sources; do \
 	        name=$${source##*/}; \
