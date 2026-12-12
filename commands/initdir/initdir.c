@@ -13,7 +13,6 @@
  * three holds metadata for slots zero, one and two. A physical XIOS sector
  * can contain multiple such records; the four-slot grouping never changes.
  */
-#include <stdlib.h>
 #include <string.h>
 #include "disk.h"
 
@@ -25,7 +24,6 @@
 #define REMOVE 3
 
 static struct directory dir;
-static byte original[4096], output[4096];
 
 static int upper(int c)
 {
@@ -68,209 +66,301 @@ static int authorized(const byte *label)
     return 1;
 }
 
-/* first[h] is one plus the earliest XFCB slot with that hash; zero means
- * no candidate. The snapshot retains every XFCB, so a collision costs a
- * longer scan and cannot discard a candidate. PL/I instead saved as many
- * XFCBs as fit and rescanned the directory when the table filled. */
-#define BUCKETS 127
-static unsigned first[BUCKETS];
-static unsigned bucket(const byte *entry)
+/* Each buffer holds one physical sector (up to 4 KiB). Input may be read
+ * ahead or behind the sector being edited. Invalidate it on a write to
+ * the same sector so subsequent passes see the new directory layout. */
+static byte input[4096], output[4096];
+static unsigned per_sector, cached_sector = (unsigned)-1;
+static const char read_error[] = "Directory read failed.";
+static const char write_error[] = "Directory write failed.";
+
+static byte *slot(unsigned i)
 {
-    unsigned h = entry[0] & 15, i;
-    for (i = 1; i <= 11; ++i) h = h*33 + entry[i];
+    unsigned sector = i / per_sector;
+    if (sector != cached_sector) {
+        if (sector_read(sector, input)) return NULL;
+        cached_sector = sector;
+    }
+    return input + 32*(i % per_sector);
+}
+
+static const char *write_output(unsigned sector)
+{
+    if (sector == cached_sector) cached_sector = (unsigned)-1;
+    return sector_write(sector, output) ? write_error : NULL;
+}
+
+static unsigned sector_slots(unsigned sector)
+{
+    unsigned left = dir.slots - sector*per_sector;
+    return left < per_sector ? left : per_sector;
+}
+
+static int live(const byte *e)
+{
+    return *e != EMPTY && *e != STAMP;
+}
+
+/* Compact towards slot zero before expanding if the last live entry
+ * would otherwise fall off the end. Each destination is at or below
+ * its source. Stop after the last live entry; expansion ignores the tail. */
+static const char *compact(unsigned count)
+{
+    unsigned src = 0, dest = 0, sector, off;
+    const char *error;
+    byte *p, *e;
+    int changed;
+    for (sector = 0; dest < count; ++sector) {
+        if (sector_read(sector, output)) return read_error;
+        changed = 0;
+        for (off = 0; off < per_sector && dest < count; ++off, ++dest) {
+            do {
+                if (src == dir.slots) return "Directory changed during conversion.";
+                e = slot(src++);
+                if (!e) return read_error;
+            } while (!live(e));
+            p = output + 32*off;
+            if (memcmp(p,e,32)) {
+                memcpy(p,e,32);
+                changed = 1;
+            }
+        }
+        if (changed) {
+            error = write_output(sector);
+            if (error) return error;
+        }
+    }
+    return NULL;
+}
+
+/* Keep the first 32 XFCBs in directory order. Further records remain on
+ * disk; their relative order survives compaction and expansion. One flag
+ * per hash bucket lets ordinary files bypass an unnecessary disk search.
+ * A collision costs a scan; identity always includes user and all eleven
+ * name/type bytes, including their attribute bits. */
+#define SAVED_XFCBS 32
+#define BUCKETS 127
+static byte passwords[SAVED_XFCBS][32], consumed[SAVED_XFCBS];
+static byte overflow[BUCKETS], matched_overflow[BUCKETS];
+static unsigned xc_count, remaining, overflow_start;
+
+static unsigned bucket(const byte *e)
+{
+    unsigned h = e[0] & 15, i;
+    for (i = 1; i < 12; ++i) h = h*33 + e[i];
     return h % BUCKETS;
 }
 
-/* EX at byte 12 and the extent-module bits in S2 at 14 identify the
- * first physical extent (EX <= DPB.EXM, module zero). Match the user and
- * all eleven stored name/type bytes, including their high attribute bits.
- * Each ten-byte SFCB field holds two four-byte stamps, password mode, and
- * one reserved byte. XFCB[24..31] supplies the dates and XFCB[12] the mode.
- * Keep the XFCB itself, including its password and other control bytes. */
-static void metadata(byte *stamp, const byte *file)
+static int matches(const byte *x, const byte *file)
 {
-    unsigned i = first[bucket(file)];
-    byte x[32];
-    if (!i || file[12] > dir.extent_mask || (file[14] & 63)) return;
-    for (--i; i < dir.slots; ++i) {
-        slot_read(i, x);
-        if (x[0] != file[0]+16) continue;
-        if (memcmp(file+1, x+1, 11) == 0) {
-            memcpy(stamp, x+24, 8);
-            stamp[8] = x[12];
-            return;
-        }
-    }
+    return x[0] == file[0]+16 && memcmp(x+1,file+1,11) == 0;
 }
 
-/* Replay BUILDNEW/COMPARE against the immutable snapshot. The OEM command
- * visited files backwards and searched the saved XFCBs forwards. A match
- * marked that element used and shortened the searchable prefix by one,
- * even when the matched element was in the middle. Never move an element
- * to fill that hole: doing so loses the historical directory-order effect.
- *
- * The result maps output slots to one-based snapshot slots, so the existing
- * forward writer and its rollback are independent of the lookup policy.
- * Only [LEGACY] needs the tables, and both are allocated before any write. */
-static unsigned *legacy_matches;
-static int plan_legacy(unsigned count, unsigned last, unsigned live,
-                       int compact, int mode)
+static void copy_metadata(byte *field, const byte *x)
 {
-    unsigned *candidates, i, j, n = 0, dest;
-    byte file[32], x[32];
+    /* XFCB offsets 24..31 hold the two dates; byte 12 holds the mode. */
+    memcpy(field,x+24,8);
+    field[8] = x[12];
+}
 
-    if (!count) return 1;
-    if (dir.slots > (unsigned)-1 / sizeof(unsigned)) return 0;
-    legacy_matches = calloc(dir.slots, sizeof(unsigned));
-    candidates = malloc(count * sizeof(unsigned));
-    if (!candidates || !legacy_matches) {
-        free(candidates);
-        return 0;
+/* Visit files backwards, as BUILDNEW did. LEGACY consumes each match and
+ * shortens the searchable prefix even if it matched in the middle. For
+ * spilled records we can reconstruct the number consumed for this key:
+ * every later eligible file took the first remaining match. If any match
+ * is still inside today's prefix it was inside every earlier (longer)
+ * prefix. Thus the Nth such file takes the Nth matching XFCB. This also
+ * handles duplicate XFCBs, without a directory-sized table of used bits. */
+static const char *metadata(unsigned index, const byte *file, byte *field,
+                            int legacy)
+{
+    unsigned i, h, rank, skip = 0, cached_matches = 0;
+    byte *x;
+    /* The first physical extent may have EX up to DPB.EXM. Default
+     * lookup also requires a zero extent module (low six bits of S2).
+     * Historical lookup tested EX alone. */
+    if (file[12] > dir.extent_mask || (!legacy && (file[14] & 63))) return NULL;
+    for (i = 0; i < remaining && i < SAVED_XFCBS; ++i) {
+        if (!matches(passwords[i],file)) continue;
+        if (legacy && consumed[i]) { ++cached_matches; continue; }
+        copy_metadata(field,passwords[i]);
+        if (legacy) { consumed[i] = 1; --remaining; }
+        return NULL;
     }
-    for (i = 0; i < last; ++i) {
-        slot_read(i, file);
-        if (file[0] >= 16 && file[0] < LABEL) candidates[n++] = i+1;
-    }
-    for (i = last; i && n; ) {
-        slot_read(--i, file);
-        if (file[0] == EMPTY || file[0] == STAMP) continue;
-        --live;
-        if (file[0] >= 16 || file[12] > dir.extent_mask) continue;
-        dest = i;
-        if (mode == ENABLE) {
-            /* Every fourth output slot belongs to the preceding three. */
-            if (compact) dest = live;
-            dest += dest/3;
+    if (remaining <= SAVED_XFCBS) return NULL;
+    h = bucket(file);
+    if (!overflow[h]) return NULL;
+    if (legacy && matched_overflow[h]) {
+        for (i = index+1; i < dir.slots; ++i) {
+            x = slot(i);
+            if (!x) return read_error;
+            if (x[0] == file[0] && x[12] <= dir.extent_mask &&
+                !memcmp(x+1,file+1,11)) ++skip;
         }
-        for (j = 0; j < n; ++j) {
-            if (!candidates[j]) continue;
-            slot_read(candidates[j]-1, x);
-            if (x[0] == file[0]+16 && memcmp(x+1,file+1,11) == 0) {
-                legacy_matches[dest] = candidates[j];
-                candidates[j] = 0;
-                --n;
-                break;
+        skip -= cached_matches;
+    }
+    rank = SAVED_XFCBS;
+    for (i = overflow_start; i < dir.slots && rank < remaining; ++i) {
+        x = slot(i);
+        if (!x) return read_error;
+        if (x[0] < 16 || x[0] >= LABEL) continue;
+        ++rank;
+        if (!matches(x,file)) continue;
+        if (skip) { --skip; continue; }
+        copy_metadata(field,x);
+        if (legacy) { matched_overflow[h] = 1; --remaining; }
+        break;
+    }
+    return NULL;
+}
+
+/* Expand from the end. Three input slots fit into every four output
+ * slots, so a destination always lies at or above its unread source.
+ * Interior holes retain their 31 non-status bytes. Slots beyond the
+ * input prefix become E5 followed by zeros. */
+static const char *place_entry(unsigned dest, unsigned last, byte *p, int *changed)
+{
+    unsigned src = dest - dest/4;
+    byte next[32], *from;
+    if (src < last) {
+        from = slot(src);
+        if (!from) return read_error;
+        memcpy(next,from,32);
+        if (*next == STAMP) *next = EMPTY;
+    } else {
+        memset(next,0,32);
+        *next = EMPTY;
+    }
+    if (memcmp(p,next,32)) {
+        memcpy(p,next,32);
+        *changed = 1;
+    }
+    return NULL;
+}
+
+/* Within a four-slot record, the three extents own successive ten-byte
+ * fields in slot three: two dates, a protection mode and a reserved byte.
+ * Build the entire SFCB before replacing it. In particular CLEAR leaves
+ * an already-correct sector alone. REMOVE only changes SFCB status and
+ * the label's stamping bits (the historical 81h mask).
+ *
+ * ENABLE can resolve a cached XFCB while moving its file. Overflow
+ * records can still be moving, so defer their lookup until all positions
+ * are stable. Both passes preserve the tail of a partial physical sector. */
+static const char *layout(int mode, unsigned last, int legacy, int lookup)
+{
+    unsigned sector = dir.sectors, end, pos, index;
+    byte *record, *p, stamp[32];
+    const char *error;
+    int changed;
+    while (sector) {
+        --sector;
+        if (sector_read(sector,output)) return read_error;
+        changed = 0;
+        for (end = sector_slots(sector); end; end -= 4) {
+            record = output+32*(end-4);
+            if (mode == REMOVE) {
+                for (pos = 0; pos < 4; ++pos) {
+                    p = record+32*pos;
+                    if (*p == STAMP) { *p = EMPTY; changed = 1; }
+                    if (*p == LABEL && (p[12] & 0x7e)) {
+                        p[12] &= 0x81;
+                        changed = 1;
+                    }
+                }
+                continue;
+            }
+            memset(stamp,0,32);
+            stamp[0] = STAMP;
+            for (pos = 3; pos; ) {
+                --pos;
+                index = sector*per_sector + (end-4) + pos;
+                p = record+32*pos;
+                if (mode == ENABLE) {
+                    error = place_entry(index,last,p,&changed);
+                    if (error) return error;
+                }
+                if (lookup && remaining && *p < 16) {
+                    error = metadata(index,p,stamp+1+pos*10,legacy);
+                    if (error) return error;
+                }
+            }
+            p = record+96;
+            if (memcmp(p,stamp,32)) {
+                memcpy(p,stamp,32);
+                changed = 1;
             }
         }
+        if (changed) {
+            error = write_output(sector);
+            if (error) return error;
+        }
     }
-    free(candidates);
-    return 1;
+    return NULL;
 }
 
 static const char *rewrite(int legacy)
 {
-    unsigned i, used = 0, last = 0, capacity = dir.slots/4*3;
-    unsigned src = 0, sector, off, pos, len, h, count = 0, match;
-    int mode = ENABLE, compact, answer;
-    byte e[32], *p, *stamp;
-
-    /* INITDIR uses the fourth slot of the first record to decide which
-     * questions to ask. A later isolated SFCB can be residue from an
-     * interrupted conversion. ENABLE reclaims it; CLEAR requires a
-     * complete layout so it cannot erase a live entry in a stamp slot. */
-    slot_read(3, e);
-    if (e[0] == STAMP) {
+    unsigned i, used = 0, last = 0, packed_start = 0;
+    int mode = ENABLE, answer;
+    byte *e;
+    const char *error;
+    per_sector = dir.sector_bytes/32;
+    e = slot(3);
+    if (!e) return read_error;
+    if (*e == STAMP) {
         say("Directory already re-formatted.\r\n");
         answer = ask("Do you want to recover time/date directory space");
-        if (answer < 0) return 0;
+        if (answer < 0) return NULL;
         if (answer) mode = REMOVE;
         else {
-            if (ask("Do you want the existing time stamps cleared") != 1) return 0;
+            if (ask("Do you want the existing time stamps cleared") != 1) return NULL;
             mode = CLEAR;
         }
     }
 
+    /* Read through the last sector before writing. A late protected label,
+     * a bad status byte or insufficient room must leave the disk untouched.
+     * CLEAR needs a complete stamp layout. ENABLE reclaims isolated stamps. */
     for (i = 0; i < dir.slots; ++i) {
-        slot_read(i, e);
-        if (mode == CLEAR && ((i & 3) == 3) != (e[0] == STAMP))
+        e = slot(i);
+        if (!e) return read_error;
+        if (mode == CLEAR && ((i & 3) == 3) != (*e == STAMP))
             return "Incomplete timestamp directory.";
-        if (e[0] == EMPTY || e[0] == STAMP) continue;
-        if (e[0] > LABEL) return "Unrecognized directory entry.";
-        if (e[0] == LABEL && !authorized(e)) return "Wrong password.";
-        if (e[0] >= 16 && e[0] < LABEL) {
-            ++count;
-            h = bucket(e);
-            if (!first[h]) first[h] = i+1;
+        if (!live(e)) continue;
+        if (*e > LABEL) return "Unrecognized directory entry.";
+        if (*e == LABEL && !authorized(e)) return "Wrong password.";
+        if (mode != REMOVE && *e >= 16 && *e < LABEL) {
+            if (xc_count < SAVED_XFCBS) memcpy(passwords[xc_count],e,32);
+            else {
+                if (xc_count == SAVED_XFCBS) {
+                    overflow_start = i;
+                    packed_start = used;
+                }
+                overflow[bucket(e)] = 1;
+            }
+            ++xc_count;
         }
         ++used;
         last = i+1;
     }
-    if (mode == ENABLE && used > capacity) return "Not enough room in directory.";
-    /* 'last' is one past the last live input slot. Keep interior holes if
-     * that whole prefix fits into three slots per record. Otherwise pack
-     * the live entries in their original order. 'used' includes the label
-     * and XFCBs, so exactly capacity live entries is a valid conversion. */
-    compact = last > capacity;
-    if (legacy && mode != REMOVE && !plan_legacy(count,last,used,compact,mode))
-        return "Insufficient directory workspace.";
-
-    /* The original expanded backwards on disk and collapsed holes with two
-     * alternating buffers when necessary. Here src walks a saved directory,
-     * so a forward write cannot destroy unread input. Start with the full
-     * saved physical sector to preserve any bytes beyond the final slot. */
-    for (sector = 0; sector < dir.sectors; ++sector) {
-        sector_read_saved(sector, original);
-        memcpy(output, original, dir.sector_bytes);
-        len = dir.slots - sector*(dir.sector_bytes/32);
-        if (len > dir.sector_bytes/32) len = dir.sector_bytes/32;
-        for (off = 0; off < len; ++off) {
-            p = output+32*off;
-            if (mode == REMOVE) {
-                /* STRIP changes only the SFCB status and label mode. Keep
-                 * label bits 7 and 0, as in the original's 81h mask. */
-                if (*p == STAMP) *p = EMPTY;
-                if (*p == LABEL) p[12] &= 0x81;
-            } else if (mode == CLEAR) {
-                if ((off & 3) == 3) {
-                    memset(p+1, 0, 31);
-                }
-            } else {
-                memset(p, 0, 32);
-                if ((off & 3) == 3) { *p = STAMP; continue; }
-                *p = EMPTY;
-                while (src < last) {
-                    slot_read(src++, e);
-                    if (e[0] == STAMP) e[0] = EMPTY;
-                    if (compact && e[0] == EMPTY) continue;
-                    memcpy(p, e, 32);
-                    break;
-                }
-            }
+    if (mode == ENABLE) {
+        if (used > dir.slots/4*3) return "Not enough room in directory.";
+        if (last > dir.slots/4*3) {
+            error = compact(used);
+            if (error) return error;
+            last = used;
+            overflow_start = packed_start;
         }
-        /* Resolve associations after placing the new slots. Their position
-         * in the output record determines which of the three SFCB fields
-         * belongs to each file. CLEAR also restores XFCB-derived values. */
-        if (mode != REMOVE) {
-            for (off = 0; off < len; ++off) {
-                p = output+32*off;
-                pos = off & 3;
-                if (pos == 3 || *p >= 16) continue;
-                stamp = output+(off-pos+3)*32+1+pos*10;
-                if (legacy_matches) {
-                    match = legacy_matches[sector*(dir.sector_bytes/32)+off];
-                    if (match) {
-                        slot_read(match-1, e);
-                        memcpy(stamp,e+24,8);
-                        stamp[8] = e[12];
-                    }
-                } else metadata(stamp, p);
-            }
-        }
-        if (memcmp(original, output, dir.sector_bytes) &&
-            sector_write(sector, output)) {
-            int failed = 0;
-            /* A failed write may have transferred part of this sector.
-             * Restore the entire attempted prefix from the saved sectors;
-             * keep going if one restore fails. Recovery requires the process
-             * and RAM snapshot to survive. Power loss can leave mixed media. */
-            do {
-                if (sector_restore(sector)) failed = 1;
-            } while (sector--);
-            return failed ? "Write and directory restoration failed." :
-                            "Write failed. Original directory restored.";
-        }
+        /* Each group of three input entries gains a fourth slot. */
+        overflow_start += overflow_start/3;
     }
-    return 0;
+    remaining = xc_count;
+    if (mode == ENABLE && xc_count > SAVED_XFCBS) {
+        error = layout(ENABLE,last,legacy,0);
+        if (error) return error;
+        mode = CLEAR; /* All XFCBs now occupy their final on-disk slots. */
+    }
+    return layout(mode,last,legacy,1);
 }
 
 static int option_is(const char *arg, const char *name)
@@ -331,19 +421,18 @@ int main(int argc, char **argv)
     if (ask(letter) != 1) return 0;
     error = disk_open(drive, &dir);
     if (!error) error = rewrite(legacy);
-    if (legacy_matches) free(legacy_matches);
     cleanup = disk_close(&write_attempted);
     if (error) {
         say("ERROR: ");
         say(error);
         say("\r\n");
     }
+    if (error && write_attempted) say("Directory may be partially converted.\r\n");
     if (cleanup) {
         if (!error && write_attempted) say("Directory written.\r\n");
         if (cleanup & CLOSE_QUEUE) say("Cleanup failed: cannot release disk queue.\r\n");
         if (cleanup & CLOSE_RESET) say("Cleanup failed: cannot reset disk system.\r\n");
         if (cleanup & CLOSE_DRIVE) say("Cleanup failed: cannot restore original drive.\r\n");
-        if (cleanup & CLOSE_MEMORY) say("Cleanup failed: cannot release snapshot memory.\r\n");
     }
     if (error || cleanup) say("INITDIR TERMINATED.\r\n");
     return error != 0 || cleanup != 0;

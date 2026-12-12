@@ -20,10 +20,19 @@ software reading the timestamp entry can show blank dates and report the file
 as unprotected. During later password-error handling, CCP/M can discard a
 password record whose timestamp entry reports zero protection.
 
-Select this option when the historical directory result matters. Its scope is
-the original in-memory XFCB lookup. The PL/I command could make extra passes
-when its password-record table filled. The C command needs room for its
-directory snapshot and lookup tables; insufficient workspace stops the
-operation before any directory write. Memory allocation, console input and write
-recovery use the C implementation in both modes. `INITDIR [HELP]` displays
-the syntax and consequences before selecting a disk.
+Use `[LEGACY]` when you need the historical lookup result. `INITDIR [HELP]`
+displays the syntax and consequences before selecting a disk. Compatibility
+covers the PL/I in-memory matching rule. The original PL/I runtime could
+split the records into batches of a different size when memory was scarce.
+
+## Memory and disk errors
+
+Both modes use two fixed 4 KiB sector buffers and keep up to 32 password
+records in memory. Additional records are looked up on disk. A 2,048-entry
+hard disk directory uses the same workspace as a 64-entry floppy directory.
+
+Before writing, INITDIR reads the directory and checks its entries, protected
+labels and available space. When it needs to compact the directory, it moves
+live entries towards the start, then inserts timestamp slots working backwards
+from the end. A disk error after writing starts can leave a partly converted
+directory. Restore the disk from a backup if this happens.

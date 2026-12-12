@@ -48,7 +48,7 @@ def check(boot_image, target_image, binary, case, result_dir):
                 if i % 4 == 3:
                     before[pos:pos+32] = bytes([33])+bytes(range(1,32))
             before[4096:4128] = bytes([0])+b'CLEAR   TXT'+bytes(20)
-        elif case not in ('normal','backend'):
+        elif case not in ('normal','backend','readonly'):
             # 64 slots, of which 48 can coexist with timestamps. Leave holes
             # before the last live entry so an exact-fit conversion must compact.
             for i in range(64):
@@ -97,7 +97,8 @@ def check(boot_image, target_image, binary, case, result_dir):
                 '-net', 'none', '-boot', 'a', '-no-fd-bootchk', '-no-reboot']
         # Both images are temporary copies: writes must persist for validation.
         for index, path in enumerate((boot, target)):
-            args += ['-drive', f'file={path},format=raw,if=floppy,index={index}']
+            protection = ',readonly=on' if case == 'readonly' and index == 1 else ''
+            args += ['-drive', f'file={path},format=raw,if=floppy,index={index}{protection}']
         process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, bufsize=0)
 
@@ -170,14 +171,26 @@ def check(boot_image, target_image, binary, case, result_dir):
             receive()
             command('qmp_capabilities')
             wait(prompt)
+            if case == 'readonly':
+                invoke()
+                text = wait(prompt)
+                assert 'Directory write failed.' in text and 'INITDIR TERMINATED.' in text, text
+                assert 'Directory may be partially converted.' in text, text
+                disk()
+                print('PASS: write-protected floppy reports failure and preserves the whole image')
+                return
             if case == 'backend':
                 scenarios = {'p':'password overflow bell and hidden editing',
+                             'u':'older BDOS and other OS families rejected before system access',
+                             't':'DOS pseudo-label refused before locking',
+                             'e':'media search error restores DMA and drive',
+                             'x':'DOS extended DPB refused after a CP/M-like search',
+                             'v':'logical write protection set during lock acquisition',
                              'q':'busy queue', 'o':'open files', 'b':'background console',
-                             'm':'memory exhaustion', 'r':'XIOS read failure',
-                             'w':'track rollover, far DMA and write failure',
+                             'm':'empty media search and direct sector I/O', 'r':'XIOS read failure',
+                             'w':'track rollover, fixed DMA and write failure',
                              'l':'failed queue release skips dependent disk calls',
                              'd':'reset and drive restoration errors preserved',
-                             'f':'snapshot release error reported',
                              'k':'pre-existing KEEP and NOSWITCH flags'}
                 for key, description in scenarios.items():
                     type_command('backend '+key+'\n')
@@ -318,8 +331,9 @@ if __name__ == '__main__':
     parser.add_argument("--boot", type=Path, default=MEDIA / "ccpm86.img")
     parser.add_argument("--target", type=Path, default=MEDIA / "ccpmtools.img")
     parser.add_argument("--binary", type=Path, default=Path(__file__).resolve().parents[1] / "initdir.cmd")
-    parser.add_argument("--case", choices=["normal", "compact", "full", "clear", "attribute", "multi", "legacy", "legacy-open", "all"], default="all")
+    cases = ["normal", "compact", "full", "clear", "attribute", "multi", "legacy", "legacy-open", "readonly"]
+    parser.add_argument("--case", choices=cases+["all"], default="all")
     parser.add_argument("--result-dir", type=Path)
     args = parser.parse_args()
-    for case in (["normal", "compact", "full", "clear", "attribute", "multi", "legacy", "legacy-open"] if args.case == "all" else [args.case]):
+    for case in (cases if args.case == "all" else [args.case]):
         check(args.boot.resolve(), args.target.resolve(), args.binary.resolve(), case, args.result_dir)

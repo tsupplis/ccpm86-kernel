@@ -32,7 +32,7 @@ xselect_ endp
 
 ; Arguments: sys, uda, op (10=read, 11=write), drive, track, physical
 ; sector, DMA segment, DMA offset. Push drive/count first, DMA offset last.
-; XIOS can consequently address C data or an allocated snapshot directly.
+; XIOS can consequently address the caller's sector buffer directly.
 ; BL is the transfer status. The caller owns all five stack words.
 xsector_ proc near
         push bp
@@ -43,6 +43,14 @@ xsector_ proc near
         push ds
         mov ds,[bp+4]
         mov es,[bp+6]
+        ; UDA+10h holds the process disk-error mode. In interactive mode
+        ; Ignore returns success even for a failed transfer. Request the
+        ; error in BL. Save the UDA segment and old mode below the IOPB:
+        ; the driver can use BP for its own stack parameters.
+        push es
+        mov al,es:[10h]
+        push ax
+        mov byte ptr es:[10h],0feh
         mov ax,[bp+10]
         mov ah,1                 ; one sector per request, drive in AL
         push ax
@@ -53,6 +61,9 @@ xsector_ proc near
         mov ax,[bp+8]
         call dword ptr ds:[28h]
         add sp,10
+        pop ax
+        pop es
+        mov es:[10h],al
         xor ax,ax
         mov al,bl
         pop ds

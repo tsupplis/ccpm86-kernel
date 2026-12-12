@@ -12,19 +12,16 @@ with tempfile.TemporaryDirectory() as work:
         result = subprocess.run([exe, *args], capture_output=True, text=True, timeout=5)
         assert result.returncode == 1 and result.stdout.startswith('Usage:'), args
         print('PASS: rejected', ' '.join(args))
-    for drive in 'ABCDE':
-        run = subprocess.run([exe, drive + ':'], capture_output=True, text=True, timeout=5)
-        message = ('Write and directory restoration failed.' if drive == 'E'
-                   else 'Write failed. Original directory restored.')
-        if (run.returncode != 1 or 'Disk verified and closed.' not in run.stdout
-                or run.stdout.splitlines()[-2:] != ['ERROR: ' + message, 'INITDIR TERMINATED.']):
-            raise AssertionError((drive, run.returncode, run.stdout, run.stderr))
-        print('PASS:', 'rollback write failure' if drive == 'E'
-              else f'partial write in sector {ord(drive) - ord("A")}')
-    for drive, outcome in [('F', 'Directory written.'), ('G', 'ERROR: Write failed. Original directory restored.')]:
+    # A..D stop during a partial write in each output sector. E and H
+    # distinguish a preflight read error from one after a successful write.
+    for drive, message in zip('ABCDEFGHIJ', [
+        'Directory write failed.']*4 + ['Directory read failed.', 'Directory written.',
+        'Directory write failed.', 'Directory read failed.', 'Wrong password.',
+        'Directory changed during conversion.']):
         run = subprocess.run([exe, drive+':'], capture_output=True, text=True, timeout=5)
-        assert run.returncode == 1 and outcome in run.stdout
-        assert 'Cleanup failed: cannot reset disk system.' in run.stdout
-        if drive == 'G':
-            assert 'Directory written.' not in run.stdout
-        print('PASS: cleanup diagnostic after', 'successful rewrite' if drive == 'F' else 'rollback')
+        assert run.returncode == 1 and 'Disk verified and closed.' in run.stdout, run
+        assert message in run.stdout and run.stdout.rstrip().endswith('INITDIR TERMINATED.'), run
+        partial = 'Directory may be partially converted.' in run.stdout
+        assert partial == (drive in 'ABCDGH'), run
+        assert ('Cleanup failed: cannot reset disk system.' in run.stdout) == (drive in 'FG'), run
+        print('PASS:', drive, message)
