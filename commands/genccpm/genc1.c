@@ -61,6 +61,7 @@ WORD ac;
 BYTE **av;
 {
 	BYTE cmds[CMDSLEN];		/* input area of commands */
+	LONG image_end;
 	BOOLEAN sysvalid();		/* is the system data valid? */
 
 	fprintf(stderr,edsysver);
@@ -83,7 +84,7 @@ BYTE **av;
 		printf("%s",clearit);	/* clear the screen */
 		prtmenu(mainmtitle,mainmenu);	/* display user options */
 		printf(PROMPT);		/* prompt user */
-		if( gets(cmds)!=cmds ){	/* on end of file */
+		if( readline(cmds,sizeof(cmds))!=cmds ){	/* on end of file */
 		    close(0);		/* standard input */
 		    open("CON:",0);	/* reopen to the console */
 		    close(1);		/* standard output: assume redirection */
@@ -98,8 +99,11 @@ BYTE **av;
 					/* we've got user input */
 	make_sysfile();			/* construct system image/use old one*/
 	gentables();			/* generate the tables */
-	fixups();			/* odds and ends on the system image */
-	wrapup();			/* close files, etc. */
+	/* Save the byte position before patching earlier records. */
+	image_end = lseek(fns,0L,1);
+	if (image_end < 0L) CRASH("Cannot locate end of image\n");
+	fixups(image_end);			/* odds and ends on the system image */
+	wrapup(image_end);			/* close files, etc. */
 }
 
 /* copyargs: copies args to cbuf for uniform parsing */
@@ -109,6 +113,7 @@ BYTE **av;
 BYTE *cbuf;
 {
 	for( *cbuf=NULL; ac>0; --ac, ++av ) {
+		if (strlen(cbuf) + strlen(*av) + 2 > CMDSLEN) CRASH("Command line too long\n");
 		strcat(cbuf,*av);
 		strcat(cbuf," ");
 	}
@@ -457,7 +462,8 @@ edsys()
 /* fixups: inserts updated SYSDAT page into NEWSYS file, and does some
 /*	address fixups
 /**************************************************************************/
-VOID fixups()
+VOID fixups(image_end)
+    LONG image_end;
 {
 	REG WORD ii;			/* counter */
 	ADDR gg;			/* temp var */
@@ -489,12 +495,12 @@ VOID fixups()
 					/*** fixup the command header ***/
 	for( ii=0; ii<SECSIZ; ii++ )	/* zero out command header */
 	    cmdhdr[ii] = '\0';
-	cg = cmdhdr;			/* code group first */
+	cg = (GROUP *)cmdhdr;			/* code group first */
 	cg->gtype = GTYPCODE;		/* init all code vars */
 	cg->glen = cltotal;		/* total length of code groups */
 	cg->gmin = cltotal;		/* min length of code group */
 	cg->gabase = *sd_mpmseg;	/* loads at absolute address */
-	dg = cmdhdr + sizeof(*cg);	/* data group next */
+	dg = (GROUP *)(cmdhdr + sizeof(*cg));	/* data group next */
 	dg->gtype = GTYPDATA;		/* init all data vars */
 	dg->glen = dltotal;		/* total length of data group+tables */
 	dg->gmin = dltotal;		/* min length of data group */
@@ -507,24 +513,33 @@ VOID fixups()
 	write(fns,sdat_area,SDLEN);	/* put it into the file */
 
 					/*** take care of the little fixes ***/
-	fixfile();			/* fixes from the list */
+	fixfile(image_end);			/* fixes from the list */
 }
 
 /**************************************************************************/
 /* wrapup: closes files
 /**************************************************************************/
-VOID wrapup()
+VOID wrapup(image_end)
+    LONG image_end;
 {
 	BYTE buf1[20], buf2[20];
+        static const char zeros[SECSIZ];
+        WORD pad, length = strlen(edsysver);
 
 	if(verbose) printf("Wrapping up\n");
 	FCHECK(fns);			/* File error check */
-	lseek(fns,0L,2);		/* flush NEWSYS buffers? */
-	if(strlen(edsysver) != write(fns,edsysver,strlen(edsysver))) {
-	    USERR("WRITE FAILURE - the disk may be too full\n");
-	    exit(1);
-	}
-	close(fns);			/* all finished with NEWSYS */
+	/* A completed SYSDAT record made DR C obtain EOF in whole records.
+         * Otherwise its high-water mark was the exact byte after the RSPs. */
+        if (lseek(fns,image_end,0) != image_end) CRASH("Cannot seek to image end\n");
+        if ((fldstart + SDLEN) % SECSIZ == 0) {
+            pad = (-image_end) & (SECSIZ - 1);
+            if (pad && write(fns,zeros,pad) != pad) CRASH("Cannot pad system image\n");
+            image_end += pad;
+        }
+        if (write(fns,edsysver,length) != length) CRASH("Cannot write system trailer\n");
+        pad = (-(image_end + length)) & (SECSIZ - 1);
+        if (pad && write(fns,zeros,pad) != pad) CRASH("Cannot pad system image\n");
+        if (close(fns) != 0) CRASH("Cannot close system image\n");
 	PUTDRV(buf1,OLDSYS); unlink(buf1);
 	PUTDRV(buf2,SYSFILE); rename(buf2,buf1);
 	PUTDRV(buf1,NEWSYS); rename(buf1,buf2);

@@ -311,9 +311,9 @@ xfer_rsp(rspnm)
 	LOCAL WORD fr;			/* rsp file descriptor */
 	LOCAL WORD ncs;			/* number of copies */
 
-	rhdr = rh;			/* init these vars */
-	rpd = rh+sizeof(*rhdr);		/* points to process descriptor */
-	ruda = rh+sizeof(*rhdr)+sizeof(*rpd);	/* points to user data area */
+	rhdr = (RSPHDR *)rh;			/* init these vars */
+	rpd = (PD *)(rh+sizeof(*rhdr));		/* points to process descriptor */
+	ruda = (UDA *)(rh+sizeof(*rhdr)+sizeof(*rpd));	/* points to user data area */
 	if( (fr=BROPEN(rspnm)) < 0 ) {
 	    printf("can't open RSP %s\n",rspnm);
 	    exit(1);
@@ -432,7 +432,7 @@ putname(to,from,num)
     BYTE *from;
     WORD num;
 {
-	BYTE buf[15];
+	BYTE buf[20];
 	BYTE *bp;
 	WORD jj;
 
@@ -440,7 +440,7 @@ putname(to,from,num)
 		*bp++ = *from++;
 	if( jj>6 )
 		bp = buf+7;
-	sprintf(bp,"%x      ",num);
+	sprintf(bp,"%X      ",num);
 	for( bp=buf, jj=0; jj<8; jj++ )
 		*to++ = *bp++;
 }
@@ -469,7 +469,7 @@ dolbl(txt,lbtitle)
 		printf("%s\n",sl->dlname);
 	printf("\nAdd lines to message.  Terminate by entering only RETURN:\n");
 	FOREVER {
-	    if( gets(mb) != mb  ||  *mb==NULL )
+	    if( readline(mb,sizeof(mb)) != mb  ||  *mb==NULL )
 		break;
 	    sl = (DLIST *)malloc(sizeof(*sl));	/* alloc a list item */
 	    sl->dlname = malloc(sizeof(mb));
@@ -540,13 +540,12 @@ fixlater(fa,ft,fp)			/* records the fix in the list */
 	fixroot = fx;
 }
 
-fixfile()				/* does the fixes in the file */
+fixfile(lastval)				/* does the fixes in the file */
+    LONG lastval;
 {
 	FIX *fx;
 	WORD fval;			/* the value to stuff */
-	LONG lastval;
 
-	lastval=lseek(fns,0L,2);       /* end of file */
 
 	for( fx=fixroot; fx!=NULLPTR; fx = fx->f_next ) {
 	    if(fx->f_addr > lastval) { /* oops! past eof */
@@ -556,12 +555,12 @@ fixfile()				/* does the fixes in the file */
 	    if( lseek(fns,fx->f_addr,0) < 0L )
 		CRASH("fixup seek failure\n");
 	    if( fx->f_type == F_ADD ) {	/* F_ADD the value to what's there */
-		read(fns,&fval,2);
+		if (read(fns,&fval,2) != 2) CRASH("Cannot read fixup word\n");
 		fval += *(fx->f_ptr);
-		lseek(fns,-2L,1);	/* backup to write */
+		if (lseek(fns,-2L,1) < 0L) CRASH("Cannot seek to fixup word\n");	/* backup to write */
 	    } else			/* must be a F_PUT */
 		fval = *(fx->f_ptr);
-	    write(fns,&fval,2);
+	    if (write(fns,&fval,2) != 2) CRASH("Cannot write fixup word\n");
 	}
 }
 

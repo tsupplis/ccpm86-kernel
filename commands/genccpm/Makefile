@@ -1,26 +1,29 @@
-# GENCCPM — DRI C system-generator build.
-# Kernel composition and image generation belong to kernel/sysgen/Makefile.
-# all builds the declared tools; check validates them; clean removes generated files.
+# GENCCPM — Aztec C, small-model CP/M-86 command.
+CC=aztec43_acc
+CFLAGS=-target=cpm86 -Ospeed -squeeze -I.
+OBJECTS=genc1.o genc2.o genc3.o genc4.o genc5.o genc6.o
 
-CMDINFO=cmdinfo
-DRC86=drccpm_cc
-DRCLINK86=drccpm_link
-
-TOOLS=genccpm.cmd
+# Aztec can return success after a warning. Check compiler, assembler and
+# linker output while preserving diagnostics and tool failures.
+define aztec
+@echo "$(CC) $(1)"
+@output=$$($(CC) $(1) 2>&1); status=$$?; \
+ printf '%s\n' "$$output" | awk '{print} tolower($$0) ~ /(^|[ :])warning([ :]|$$)/ {warn=1} END {exit warn}'; \
+ test $$? -eq 0 && test $$status -eq 0
+endef
 
 .PHONY: all check clean
 .DELETE_ON_ERROR:
-all: $(TOOLS)
+all: genccpm.cmd
 
-genccpm.cmd: genc1.obj genc2.obj genc3.obj genc4.obj genc5.obj genc6.obj Makefile
-	$(DRCLINK86) genccpm[map]=genc1,genc2,genc3,genc4,genc5,genc6 [libsyms]
+genccpm.cmd: $(OBJECTS)
+	$(call aztec,-target=cpm86 -o $@ $(OBJECTS))
 
-%.obj: %.c genccpm.h portab.h machine.h Makefile $(wildcard *.h)
-	$(DRC86) -o$@ $<
+%.o: %.c Makefile $(wildcard *.h)
+	$(call aztec,$(CFLAGS) -c -o $@ $<)
+
+check: all
+	cmdinfo genccpm.cmd
 
 clean:
-	rm -f *.sys *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn *.map
-
-# Structural validation; byte comparisons or runtime checks are separate where available.
-check: all
-	@set -e; for file in $(TOOLS); do $(CMDINFO) $$file; done
+	$(RM) $(OBJECTS) genccpm.cmd

@@ -281,7 +281,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `fm` | Full-screen file manager; CP/M users, file operations and program launch | — | Shared ANSI C implementation with CDOS; runtime capabilities, TMP/PCTMP support |  |
 | `function` | Program function keys | — | Reverse engineered from CCP/M-86 |  |
 | `gencmd` | Convert H86 output into CMD executables | — | Recompiled from CCP/M-86 3.1 and adapted | ✓ |
-| `genccpm` | Generate and configure the system image | — | Recompiled from CCP/M-86 3.1 and adapted; flag-table fix |  |
+| `genccpm` | Generate and configure the system image | — | CCP/M-86 3.1 source built with Aztec C |  |
 | `gentab` | Generate disassembler opcode tables | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `get` | Feed a program's console input from a text file  | — | New; shares the `putget.lib` engine with PUT and RDR |  |
 | `hdmaint` | Hard-disk maintenance | Original | Reverse engineered from CCP/M-86 |  |

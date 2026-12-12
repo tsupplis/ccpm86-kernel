@@ -5,10 +5,16 @@
 /*************************************************************************/
 
 /***** include files *****/
-#include <portab.h>
 #include <stdio.h>
 #include <ctype.h>
-#include <cpm.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+/* portab.h supplies the original integer NULL and EOF definitions. */
+#undef NULL
+#undef EOF
+#include "portab.h"
 /*************************/
 
 /* New types for GENCCPM: */
@@ -18,12 +24,10 @@
 
 /*******************************************/
 /* compiler differences                    */
-/* configured for Digital Research's C     */
-#define BROPEN(fn) openb(fn,0)		/* binary open for read */
-#define BWCREAT(fn) creatb(fn,1)	/* binary creat for write */
-LONG lseek();
-BYTE *malloc();
-BYTE *gets();
+/* Aztec descriptors use byte offsets and binary transfers. */
+#define BROPEN(fn) open(fn,O_RDONLY)
+#define BWCREAT(fn) open(fn,O_RDWR | O_CREAT | O_TRUNC,0666)
+BYTE *readline(BYTE *s, WORD size);
 #define NULLPTRI 0			/* NULLPTR initializer */
 
 /* compile time options: assume the "-dXXX" flag is used, where XXX is: */
@@ -75,7 +79,7 @@ MENU {
 /**************************************************************************/
 /**************************************************************************/
 #define SECSIZ 128
-#define BUFSIZ 512	/* should be in stdio.h */
+#define XFER_SIZE 512	/* should be in stdio.h */
 
 /**************************************************************************/
 /* directory search support */

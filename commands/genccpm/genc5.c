@@ -44,6 +44,7 @@ bldmenu(muroot,typ,ptr,name,description)
 /* domenu: executes the specified commands (in cbuf) from the menu (mnu)
 /**************************************************************************/
 #define CMDLEN 80
+#undef USERR
 #define USERR ++eflag;printf
 #define ECHK(fn) _errchk(fn,cmd,cmdval)
 
@@ -94,7 +95,7 @@ domenu(cbuf,mnu)
 		    ECHK(msettxt(mi->muiptr,cmdval));
 		    break;
 		case MPROC:		/** PROCEDURAL command **/
-		    proc = mi->muiptr;	/* assign to function ptr */
+		    proc = (BYTE *(*)())mi->muiptr;	/* assign to function ptr */
 		    ECHK(((*proc)(cmdval,mi->mudesc)));
 		    break;
 		case MDRIV:		/** DRIVE letter command **/
@@ -333,7 +334,7 @@ prtmival(mnu)				/* return ptr to value of item */
 		sprintf(ivbuf,"[%2.2x]",v);	/* display in hex */
 		break;
 	    case MWORD:
-		vwp = mnu->muiptr;
+		vwp = (WORD *)mnu->muiptr;
 		v = *vwp;
 		sprintf(ivbuf,"[%4.4x]",v);	/* display in hex */
 		break;

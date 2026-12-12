@@ -21,6 +21,7 @@ chkcpmfs-live-images: kernel
 	$(MAKE) -C media boottrack.bin ccpm86.img ccpmtools.img
 
 check: all
+	python3 tools/test_sysgen.py kernel/sysgen/ccpm.sys kernel/sysgen/ccpm-native.sys
 	$(MAKE) -C commands/disk check
 	python3 tools/test_disk_xios_unit.py
 	python3 tools/test_graphics_unit.py ccpm86

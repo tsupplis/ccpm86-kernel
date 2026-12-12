@@ -48,7 +48,7 @@
 #define	NO	0			/*	"FALSE"			    */
 #define	FOREVER	for(;;)			/*	Infinite loop declaration   */
 #define	NULL	0			/*	Null pointer value	    */
-#define NULLPTR (char *) 0		/*				    */
+#define NULLPTR 0		/*				    */
 #define	EOF	(-1)			/*	EOF Value		    */
 #define	TRUE	(1)			/*	Function TRUE  value	    */
 #define	FALSE	(0)			/*	Function FALSE value	    */

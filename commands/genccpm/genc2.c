@@ -5,6 +5,7 @@
 /***************************************************************/
 #ifndef MAINMODULE
 #include <genccpm.h>
+extern DLIST *dirsearch();
 #endif
 
 
@@ -15,48 +16,48 @@
 init_sds(sysdat)
     BYTE *sysdat;			/* ptr to system data buffer */
 {
-	sd_supmod     = sysdat + 0x00;	/* (4) */
-	sd_rtmmod     = sysdat + 0x08;	/* (4) */
-	sd_memmod     = sysdat + 0x10;	/* (4) */
-	sd_ciomod     = sysdat + 0x18;	/* (4) */
-	sd_bdosmod    = sysdat + 0x20;	/* (4) */
-	sd_xiosmod    = sysdat + 0x28;	/* (4) */
-	sd_netmod     = sysdat + 0x30;	/* (4) */
-	sd_mpmseg     = sysdat + 0x40;
-	sd_rspseg     = sysdat + 0x42;
-	sd_endseg     = sysdat + 0x44;
+	sd_supmod     = (ENTRY *)(sysdat + 0x00);	/* (4) */
+	sd_rtmmod     = (ENTRY *)(sysdat + 0x08);	/* (4) */
+	sd_memmod     = (ENTRY *)(sysdat + 0x10);	/* (4) */
+	sd_ciomod     = (ENTRY *)(sysdat + 0x18);	/* (4) */
+	sd_bdosmod    = (ENTRY *)(sysdat + 0x20);	/* (4) */
+	sd_xiosmod    = (ENTRY *)(sysdat + 0x28);	/* (4) */
+	sd_netmod     = (ENTRY *)(sysdat + 0x30);	/* (4) */
+	sd_mpmseg     = (UWORD *)(sysdat + 0x40);
+	sd_rspseg     = (UWORD *)(sysdat + 0x42);
+	sd_endseg     = (UWORD *)(sysdat + 0x44);
 	sd_module_map = sysdat + 0x46;
 	sd_ncns       = sysdat + 0x47;
 	sd_nlst       = sysdat + 0x48; 
 	sd_nccb       = sysdat + 0x49;
 	sd_nflags     = sysdat + 0x4A;
 	sd_srchdisk   = sysdat + 0x4B;
-	sd_mmp        = sysdat + 0x4C;
+	sd_mmp        = (UWORD *)(sysdat + 0x4C);
 	sd_nslaves    = sysdat + 0x4E;
 	sd_dayfile    = sysdat + 0x4F;
 	sd_tempdisk   = sysdat + 0x50;
 	sd_tickspsec  = sysdat + 0x51;
-	sd_lul        = sysdat + 0x52;
-	sd_ccb        = sysdat + 0x54;
-	sd_flags      = sysdat + 0x56;
-	sd_mdul       = sysdat + 0x58;
+	sd_lul        = (UWORD *)(sysdat + 0x52);
+	sd_ccb        = (UWORD *)(sysdat + 0x54);
+	sd_flags      = (UWORD *)(sysdat + 0x56);
+	sd_mdul       = (UWORD *)(sysdat + 0x58);
 	sd_nxmds      = sysdat + 0x58;
-	sd_mfl        = sysdat + 0x5A;
+	sd_mfl        = (UWORD *)(sysdat + 0x5A);
 	sd_nmparts    = sysdat + 0x5A;
-	sd_pul        = sysdat + 0x5C;
+	sd_pul        = (UWORD *)(sysdat + 0x5C);
 	sd_nxpd       = sysdat + 0x5C;
-	sd_qul        = sysdat + 0x5E;
+	sd_qul        = (UWORD *)(sysdat + 0x5E);
 	sd_nqds       = sysdat + 0x5D;        
-	sd_qmau       = sysdat + 0x60;	/* (4) */
-	sd_qmastart   = sysdat + 0x62;
-	sd_qmalen     = sysdat + 0x64;
-	sd_verptr     = sysdat + 0x78;
-	sd_vn         = sysdat + 0x7A;
-	sd_mpmvn      = sysdat + 0x7C;
+	sd_qmau       = (UWORD *)(sysdat + 0x60);	/* (4) */
+	sd_qmastart   = (UWORD *)(sysdat + 0x62);
+	sd_qmalen     = (UWORD *)(sysdat + 0x64);
+	sd_verptr     = (UWORD *)(sysdat + 0x78);
+	sd_vn         = (UWORD *)(sysdat + 0x7A);
+	sd_mpmvn      = (UWORD *)(sysdat + 0x7C);
 	sd_ncondev    = sysdat + 0x83;
 	sd_nlstdev    = sysdat + 0x84;
 	sd_nciodev    = sysdat + 0x85;
-	sd_lcb        = sysdat + 0x86;
+	sd_lcb        = (UWORD *)(sysdat + 0x86);
 	sd_popen_max  = sysdat + 0x8A;
 	sd_plock_max  = sysdat + 0x8B;
 	sd_cmode      = sysdat + 0x90;
@@ -81,7 +82,7 @@ doxios(bb,xmtitle)			/* submenu for XIOS value mods */
 		printf("%s",clearit);	/* clear screen */
 		prtmenu(xmtitle);	/* display user options */
 		printf(PROMPT);		/* prompt user */
-		if( gets(cmds)!=cmds ||	/* on end of file */
+		if( readline(cmds,sizeof(cmds))!=cmds ||	/* on end of file */
 		    *cmds==NULL )	/* or blank line of input */
 		    break;		/* exit interaction with user */
 		domenu(cmds);	        /* do what they've asked for */
@@ -109,7 +110,7 @@ dosysp(bb,smtitle)			/* submenu for SYSP value mods */
 		printf("%s",clearit);	/* clear screen */
 		prtmenu(smtitle,syspmenu);	/* display user options */
 		printf(PROMPT);		/* prompt user */
-		if( gets(cmds)!=cmds ||	/* on end of file */
+		if( readline(cmds,sizeof(cmds))!=cmds ||	/* on end of file */
 		    *cmds==NULL )	/* or blank line of input */
 		    break;		/* exit interaction with user */
 		domenu(cmds,syspmenu);	/* do what they've asked for */
@@ -138,7 +139,7 @@ dorsp(parm,xmtitle)			/* handle RSP list editting */
 		rsp_display(rsps);	/* display what they have to work with */
 		prtmenu(xmtitle,rspmenu);	/* display user options */
 		printf(PROMPT);		/* prompt user */
-		if( gets(cmds)!=cmds ||	/* on end of file */
+		if( readline(cmds,sizeof(cmds))!=cmds ||	/* on end of file */
 		    *cmds==NULL )	/* or blank line of input */
 		    break;		/* exit interaction with user */
 		domenu(cmds,rspmenu);	/* do what they've asked for */
@@ -317,7 +318,7 @@ xferpart_grp(fm,gt,skip)
 {
 	REG WORD ii;			/* counter */
 	REG LONG xx, yy;		/* long counters */
-	BYTE xferbuf[BUFSIZ];		/* a transfer buffer */
+	BYTE xferbuf[XFER_SIZE];		/* a transfer buffer */
 	GROUP grp;			/* a group area */
 
 	if( lseek(fm,0L,0) < 0 )	/* seek to beginning of file */
@@ -334,7 +335,7 @@ xferpart_grp(fm,gt,skip)
 	if( lseek(fm,xx,0)<0 ) CRASH("couldn't seek in module\n");
 	xx = grp.glen; xx -= skip; 	/* pgphs to xfer */
 	for( yy=xx<<4; yy>0; yy-=ii ){	/* xfer bytes to NEWSYS */
-	    ii = ( yy > BUFSIZ ? BUFSIZ : yy );	/* num bytes per xfer */
+	    ii = ( yy > XFER_SIZE ? XFER_SIZE : yy );	/* num bytes per xfer */
 	    if( read(fm,xferbuf,ii) != ii ) CRASH("not enough bytes in module\n");
 	    write(fns,xferbuf,ii);
 	}
@@ -434,7 +435,7 @@ domem(cmdval,memtitle)
 		dspmlist(memroot);	/* here's what it looks like */
 		prtmenu(memtitle,memmenu);	/* here's how to edit */
 		printf(PROMPT);		/* what to do? */
-		if( gets(cmds)!=cmds ||	*cmds==NULL ) {	/* see if the want to get out */
+		if( readline(cmds,sizeof(cmds))!=cmds ||	*cmds==NULL ) {	/* see if the want to get out */
 		    if(okl)
 			 break;
 		    else {
