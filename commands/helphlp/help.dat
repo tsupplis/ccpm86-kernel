@@ -1256,37 +1256,38 @@
 ///1INITDIR
     Syntax:
 
-    INITDIR d:
+    INITDIR d: {[LEGACY]}
+    INITDIR [HELP]
 
     Explanation:
 
-    INITDIR  initializes   a   directory  to   allow  time  and  date
-    stamping on a diskette or hard disk.  Attempting to  enable  time
-    and date stamping on a directory that has not been reformatted by
-    INITDIR  will  result in an error message.  INITDIR only works on
-    disks that have already been formatted according to your computer
-    manufacturer's instructions.
+    INITDIR prepares the directory of a formatted CP/M diskette or hard
+    disk for date and time stamps. Use SET to select which dates to record.
+    INITDIR asks for confirmation before changing the directory.
+
+    If the directory already has stamps, answer Y to recover their space.
+    Answer N to keep the space reserved. INITDIR then asks whether to clear
+    the existing stamps. Answer N again to leave the directory unchanged.
+
+    Options:
+
+    [LEGACY] uses the original PL/I lookup when adding or clearing stamps.
+    Normally INITDIR copies both dates and the protection mode from each
+    matching password record. With [LEGACY], directory order can cause a
+    protected file to show blank dates and appear unprotected. CCP/M may
+    later discard its password record. Use this option when you need the
+    historical directory result. The closing bracket is optional.
+
+    [HELP] displays the command syntax and explains the legacy option.
 
     ///2EXAMPLE
     Example:
 
     A>INITDIR C:
+    INITDIR WILL ACTIVATE TIME STAMPS FOR SPECIFIED DRIVE.
+    Do you want to re-format the directory on drive: C  (Y/N)?
 
-    INITDIR WILL ACTIVATE TIME STAMPS FOR SPECIFIED DRIVE
-    Do you want to re-format the directory on drive: C (Y/N)?
-
-    Answer with a "Y" to continue.  If the specified disk was already
-    formatted for time and date stamps, INITDIR displays the message:
-
-    Directory already re-formatted
-    Do you want to recover time/date space (Y/N)?
-
-    If your directory  is  full and  you previously  enabled time and
-    date stamps, you can use INITDIR to free up the  directory space.
-    If INITDIR  finds  time and  date  stamps  in  the  directory, it
-    displays the following message:
-
-    Do you want the existing time and date stamps cleared (Y/N)?
+    A>INITDIR B: [LEGACY]
 
 ///1PIP
     Syntax:

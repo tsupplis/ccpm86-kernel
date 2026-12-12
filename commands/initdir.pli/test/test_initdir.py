@@ -30,7 +30,7 @@ def check():
         video = folder / 'video.bin'
         twist('untwist', MEDIA / 'ccpm86.img', logical)
         run('cpmrm', '-f', 'ccpm86-320', str(logical), '0:help.hlp')
-        run('cpmcp', '-f', 'ccpm86-320', str(logical), str(ROOT / 'commands/initdir/initdir.cmd'), '0:')
+        run('cpmcp', '-f', 'ccpm86-320', str(logical), str(Path(__file__).resolve().parents[1] / 'initdir.cmd'), '0:')
         twist('twist', logical, boot)
         twist('untwist', MEDIA / 'ccpmtools.img', logical)
         before = bytearray(logical.read_bytes())

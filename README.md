@@ -286,7 +286,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `get` | Feed a program's console input from a text file  | — | New; shares the `putget.lib` engine with PUT and RDR |  |
 | `hdmaint` | Hard-disk maintenance | Original | Reverse engineered from CCP/M-86 |  |
 | `help` / `help.hlp` | Browse indexed command help | — | Recompiled from CCP/M-86 3.1 and adapted; indexed from `help.dat` | ✓ |
-| `initdir` | Enable directory date/time stamps | — | Recompiled from CCP/M-86 3.1 and adapted |  |
+| [`initdir`](commands/initdir/README.md) | Prepare or clear directory timestamps, or recover their space. `[LEGACY]` selects the historical password-record lookup. | — | Aztec C and 8086 assembly. [Original PL/I source](commands/initdir.pli/initdir.pli) retained for comparison. |  |
 | `pcetime` | Synchronize time with the PCE host | External | [CPM86 Hacking Project](https://ibm.github.com/tsupplis/cpm86-hacking) |  |
 | `pip` | Copy and transfer files | — | Recompiled from CDOS 4.1 and adapted |  |
 | `print` | Print files using Concurrent printer services | Original | Recompiled from CCP/M-86 3.1 |  |
