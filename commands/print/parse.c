@@ -27,7 +27,7 @@ EXTERN	VOID	putfname();
 EXTERN	BYTE	*err06;
 EXTERN	BYTE	*err10;
 
-BYTE	*parse( pfcb_ptr )
+UWORD	parse( pfcb_ptr )
 struct _pfcb *pfcb_ptr;		/* ptr to a parse FCB			*/
 {
 	WORD	ret_code;	/* BDOS call return code		*/
@@ -54,6 +54,6 @@ struct _pfcb *pfcb_ptr;		/* ptr to a parse FCB			*/
 	      default   : break;
 	   }
 	}
-	return( ret_code );	/* return ptr to delimiter	*/
+	return( ret_code );	/* return delimiter offset or FPAR_ERR	*/
 }
 

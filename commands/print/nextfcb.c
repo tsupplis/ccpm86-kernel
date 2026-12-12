@@ -27,7 +27,7 @@ EXTERN	VOID	f_dmaset();
 EXTERN	WORD	f_dmaget();
 */
 
-EXTERN	BYTE	*parse();
+EXTERN	UWORD	parse();
 
 WORD	nextfcb( filespec,wild_fcb,curfcb )
 BYTE	*filespec;
@@ -43,11 +43,11 @@ BYTE	curfcb[];
 	BYTE	tmpfcb[FCB_LEN];
 
 	f_dmaset( dma );		/* set DMA to local area	*/
-	if( curfcb[0] == 0xff )		/* first time through ?		*/
+	if( curfcb[0] == (BYTE)0xff )		/* first time through ?		*/
 	{
 	   pfcb.fname = filespec;	/* parse the filespec		*/
 	   pfcb.fcbaddr = wild_fcb;
-	   if( parse( &pfcb ) == 0xffff )
+	   if( parse( &pfcb ) == FPAR_ERR )
 	      return( -2 );
 	   wild_fcb[EX_FIELD] = 0x00;
 	   wild_fcb[CR_FIELD] = 0x00;
@@ -66,8 +66,11 @@ BYTE	curfcb[];
 	{
 	   dcnt = (dcnt << 5) + 1;			/* dcnt * 32 + 1    */
 	   tmpfcb[0] = wild_fcb[0];
-	   for( findex=1; findex < FCB_LEN; findex++ )	/* save matched FCB */
+	   for( findex=1; findex < CR_FIELD; findex++ )	/* directory entry */
 	      tmpfcb[findex] = dma[dcnt++];
+	   /* Current and random record fields exist only in the open FCB. */
+	   for( ; findex < FCB_LEN; findex++ )
+	      tmpfcb[findex] = 0;
 	   for( findex=16; findex < 24; findex++ )	/* save password    */
 	      tmpfcb[findex] = wild_fcb[findex];
 	   for( findex=0; findex < FCB_LEN; findex++ )	/* set curfcb       */

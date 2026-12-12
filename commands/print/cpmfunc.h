@@ -142,7 +142,7 @@
 #define	f_attrib(x)		(BYTE)__CPMIF(F_ATTRIB,x)
 #define	f_close(x)		(BYTE)__CPMIF(F_CLOSE,x)
 #define	f_delete(x)		(BYTE)__CPMIF(F_DELETE,x)
-#define	f_dmaget()		(UBYTE	*)__CPMIF(F_DMAGET,0)
+#define	f_dmaget()		(__CPMIF(F_DMAGET,0), (BYTE *)(UWORD)_EXTERR)
 #define	f_dmaset(x)		__CPMIF(F_DMASET,x)
 #define	f_errmode(x)		__CPMIF(F_ERRMODE,x)
 #define	f_lock(x)		(BYTE)__CPMIF(F_LOCK,x)
@@ -151,7 +151,7 @@
 #define	f_open(x)		(BYTE)__CPMIF(F_OPEN,x)
 #define	f_passwd(x)		(BYTE)__CPMIF(F_PASSWD,x)
 
-#define	f_parse(x)		(UBYTE	*)__CPMIF(F_PARSE,x)
+#define	f_parse(x)		__CPMIF(F_PARSE,x)
 
 #define	f_randrec(x)		(BYTE)__CPMIF(F_RANDREC,x)
 #define	f_read(x)		(BYTE)__CPMIF(F_READ,x)

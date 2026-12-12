@@ -328,8 +328,8 @@ The highlighted WMENU follows the original CCP/M interface. The default build
 produces both programs, and `ccpmtools.img` installs them. See
 [WINDOW/WMENU build and usage notes](commands/window/README.md) for validation.
 
-PRINT is built from the original C sources in `commands/print` using the
-historical `SQLINK.INP` module list. The tools disk, `ccpmtools.img`,
+PRINT is built from the original C sources in `commands/print` with Aztec C.
+The tools disk, `ccpmtools.img`,
 includes the rebuilt `commands/print/print.cmd`. See
 [the PRINT README](commands/print/README.md) for usage and build details.
 

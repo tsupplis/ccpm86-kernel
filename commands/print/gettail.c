@@ -22,16 +22,17 @@ EXTERN	VOID	c_readstr();
 
 EXTERN	VOID	crlf();
 
-VOID	get_tail( prompt,tail )
+VOID	get_tail( prompt,tail,capacity )
 BYTE	*prompt;		/* user prompt				*/
 BYTE	*tail;			/* ptr to tail buffer			*/
+WORD	capacity;		/* destination size including terminator */
 {
 	struct	_cbuf	cbuf;
 	BYTE	*tptr;
 	WORD	cindex;
 
 	tptr = tail;
-	cbuf.max_char = DMA_LEN;
+	cbuf.max_char = capacity - 1;
 	c_writestr( prompt );	/* promt user				*/
 	c_readstr( &cbuf );	/* read user response			*/
 	crlf();			/* echo carraige return, line feed	*/

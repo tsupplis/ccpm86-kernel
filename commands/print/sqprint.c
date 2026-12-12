@@ -12,7 +12,7 @@ struct	_cmdtail			/* command tail			*/
 	WORD	lcl_sys[MAX_FILESPEC];		/* local system option	*/
 	WORD	lcl_grp[MAX_FILESPEC];		/* local group option	*/
 	WORD	lcl_tab[MAX_FILESPEC];		/* local tab option	*/
-	BYTE	filespec[MAX_FILESPEC][FILESPEC_LEN];/* filespec list	*/
+	BYTE	filespec[MAX_FILESPEC+1][FILESPEC_LEN];/* includes end marker */
 };
 
 EXTERN	VOID	cpmerr();
@@ -75,6 +75,7 @@ VOID	main()
 	WORD	  attempted;		/* # files attempted processing	*/
 	WORD	  col;			/* output column counter	*/
 	WORD	  msg_len;		/* prompt message length	*/
+	WORD	  read_status;
 	WORD	  open_err;		/* open file error return code	*/
 	WORD	  bad_resp;		/* bad user response flag	*/
 	UBYTE	  tail_len;		/* length of command tail	*/
@@ -105,7 +106,7 @@ VOID	main()
 	{					/* in use, prompt user.	*/
 	   c_writestr( msg02 );			/* the user may W(ait)	*/
 	   crlf();				/* or C(ancel)		*/
-	   get_tail( pmt01,response );
+	   get_tail( pmt01,response,sizeof response );
 	   if( firstch(response) == 'W' )
 	      l_attach();
 	   else
@@ -151,7 +152,7 @@ VOID	main()
 	      cur_fcb[CR_FIELD] = 0x00;		/* set CR field = 0	*/
 	      col = 0;				/* set output col count	*/
 
-	      while( !eod && (readsect( cur_fcb,buff ) == 0) )
+	      while( !eod && (read_status = readsect( cur_fcb,buff )) == 0 )
 	      {
 
 	         for( i=0; i < SEC_LEN && !eod; i++  ) /* write sector	*/
@@ -206,14 +207,14 @@ VOID	main()
 			      bad_resp = FALSE;	
 			      c_writestr( pmt02 );
 			      crlf();
-			      get_tail( pmt03,response );
+			      get_tail( pmt03,response,sizeof response );
 			      switch( firstch( response ) )
 			      {
 			          case 'S'	:  l_write( FF );
 					   	   p_termcpm();
 					   	   break;
 			     	  case 'N'	:  eod = 1;
-					  	   --completed;
+						   read_status = -1; /* skipped by user */
 					   	   break;
 			     	  case NULL	:
 			     	  case 'R'	:  c_writestr( msg01 );
@@ -228,7 +229,9 @@ VOID	main()
 		 }
 	      }
 
-	      completed++;
+	      /* Status 0 ends at text EOF, 1 at physical EOF. */
+	      if( read_status == 0 || read_status == 1 )
+	         completed++;
 
 	      c_write( CR );			/* erase prompt		*/
 	      msg_len = strlen( msg01 );
@@ -295,7 +298,7 @@ struct	_cmdtail *t_struct;  	/* struct. to hold parsed tail	*/
 	oplist[2].max_num = 0;
 	strcpy( oplist[3].opname,OP_GROUP );
 	oplist[3].max_num = 15;
-	oplist[4].opname = NULL;		/* sentinal		   */
+	oplist[4].opname[0] = NULL;		/* sentinal		   */
 	oplist[4].max_num = 0;
 
 	t_struct->gbl_sys = NO;			/* assume no system option */
@@ -319,7 +322,7 @@ struct	_cmdtail *t_struct;  	/* struct. to hold parsed tail	*/
 	      tptr = tlex( tptr,delim,token );
 	      ret_code = set_opt( token,t_struct,fsindex,oplist,0 );
 	   }
-	   if( *(tptr+1) == '[' )	/* skip  '][' condition 	  */
+	   if( *tptr == ']' && *(tptr+1) == '[' )	/* skip  '][' condition 	  */
 	      tptr++;
 	}
 	if( op_cnt > 2 )		/* to many options given	  */
@@ -335,6 +338,8 @@ struct	_cmdtail *t_struct;  	/* struct. to hold parsed tail	*/
 	{
 	   delim = "[,	 ";
 	   tptr = tlex( tptr,delim,token );
+	   if( fsindex >= MAX_FILESPEC || strlen( token ) >= FILESPEC_LEN )
+	      return( -1 );
 	   t_struct->lcl_sys[fsindex] = t_struct->gbl_sys;
 	   t_struct->lcl_grp[fsindex] = t_struct->gbl_grp;
 	   t_struct->lcl_tab[fsindex] = t_struct->gbl_tab;
@@ -354,7 +359,7 @@ struct	_cmdtail *t_struct;  	/* struct. to hold parsed tail	*/
 		 tptr = tlex( tptr,delim,token );
 		 ret_code = set_opt( token,t_struct,fsindex,oplist,1 );
 	      }
-	      if( *(tptr+1) == '[' )
+	      if( *tptr == ']' && *(tptr+1) == '[' )
 		 tptr++;
 	   }
 	   if( op_cnt > 2 )			/* too many options 	*/

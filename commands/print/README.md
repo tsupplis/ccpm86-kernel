@@ -28,6 +28,12 @@ make -C commands/print
 make -C commands/print check
 ```
 
-`check` validates the CMD structure; the rebuild is not byte-identical to the
-CCP/M original. A CDOS smoke run completed a file-printing command; printer
-operation on CCP/M still needs testing.
+The active build uses Aztec C in the CP/M-86 small model. The BDOS adapter
+uses `sysint` to retain AX and CX for the original error handling. Compiler,
+assembler and linker warnings fail the build. The
+DR C build is available in Git at CCP/M-86 revision `95261fc94909` or CDOS
+4.1 revision `5f4a0ea234c0`, under `commands/print`.
+
+`check` validates the CMD header. To exercise the printer in PCE with the
+distribution configuration, select `PRINTER 1` (parallel port 0x378), then
+print a text file. PRINT reports the completed and attempted file counts.

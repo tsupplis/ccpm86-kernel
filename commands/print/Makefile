@@ -1,34 +1,31 @@
-# PRINT — local command build.
-# all builds the declared tools; check validates them; clean removes generated files.
+# PRINT — Aztec C, small-model CP/M-86 command.
+CC=aztec43_acc
+CFLAGS=-target=cpm86 -Ospeed -squeeze -I.
+OBJECTS=main.o sqprint.o cpmif.o cpyucase.o cpmerr.o crlf.o fileopen.o firstch.o \
+ getdrv.o getnum.o gettail.o issysfil.o itoa.o nextfcb.o okver.o parse.o \
+ putfname.o readsect.o reverse.o tlex.o valid.o
+
+# Aztec can return success after a warning. Check compiler, assembler and
+# linker output while preserving diagnostics and tool failures.
+define aztec
+@echo "$(CC) $(1)"
+@output=$$($(CC) $(1) 2>&1); status=$$?; \
+ printf '%s\n' "$$output" | awk '{print} tolower($$0) ~ /(^|[ :])warning([ :]|$$)/ {warn=1} END {exit warn}'; \
+ test $$? -eq 0 && test $$status -eq 0
+endef
+
 .PHONY: all check clean
+.DELETE_ON_ERROR:
+all: print.cmd
 
-CMDINFO=cmdinfo
-RASM86=pcdev_rasm86
-DRC86=drccpm_cc
-DRCLINK86=drccpm_link
-RM=rm -f
+print.cmd: $(OBJECTS)
+	$(call aztec,-target=cpm86 -o $@ $(OBJECTS))
 
-TOOLS=print.cmd
+%.o: %.c Makefile $(wildcard *.h)
+	$(call aztec,$(CFLAGS) -c -o $@ $<)
 
-all: $(TOOLS)
-
-# sqlink.inp preserves the original module order; the linker supplies the C runtime.
-print.cmd: main.obj sqprint.obj cpmif.obj cpyucase.obj cpmerr.obj crlf.obj fileopen.obj \
- firstch.obj getdrv.obj getnum.obj gettail.obj issysfil.obj itoa.obj nextfcb.obj okver.obj \
- parse.obj putfname.obj readsect.obj reverse.obj tlex.obj valid.obj sqlink.inp Makefile
-	$(DRCLINK86) 'sqlink[input]'
-	$(CMDINFO) $@
-
-cpmif.obj: cpmif.a86 Makefile
-	$(RASM86) $<
-
-%.obj: %.c Makefile $(wildcard *.h)
-	$(DRC86) -o$@ $<
+check: all
+	cmdinfo print.cmd
 
 clean:
-	$(RM) *.sys *.loc *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn ccpmtest.img *.log
-	$(RM) *.loc *.mp? *.lnk *.map
-
-# Structural validation; byte comparisons or runtime checks are separate where available.
-check: all
-	@set -e; for file in $(TOOLS); do $(CMDINFO) $$file; done
+	$(RM) $(OBJECTS) print.cmd
