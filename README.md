@@ -266,7 +266,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `asm86` | 8086 assembler | — | Recompiled from CCP/M-86 3.1 and adapted | ✓ |
 | `batch` | Run PC-MODE BAT command files | Original | Reverse engineered from CCP/M-86 |  |
 | `cls` | Clear the terminal screen | — | TMP built-in; VT52 ESC-E |  |
-| `chset` | Inspect or change CMD header flags | — | Recompiled from CCP/M-86 3.1 and adapted |  |
+| `chset` | Inspect or change CMD header flags | — | CCP/M-86 3.1 source built with Aztec C |  |
 | `chkcpmfs` | CP/M allocation check and confirmed metadata repair | — | New shared PL/M-86 checker for CDOS, CCP/M-86 and CP/M-86 | ✓ |
 | `config` | Configure serial ports | Original |  Reverse engineered from CCP/M-86 |  |
 | `date` | Display or set the date | — | Recompiled from CCP/M-86 3.1 and adapted, Y2K patched |  |

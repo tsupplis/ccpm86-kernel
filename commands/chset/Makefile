@@ -1,31 +1,34 @@
-# CHSET — local command build.
-# all builds the declared tools; check validates them; clean removes generated files.
+# CHSET — Aztec C, small-model CP/M-86 command.
+CC=aztec43_acc
+CFLAGS=-target=cpm86 -Ospeed -squeeze -I.
+OBJECTS=main.o chset.o function.o cpmif.o
+
+# Aztec can return success after a warning. Check compiler, assembler and
+# linker output while preserving diagnostics and tool failures.
+define aztec
+@echo "$(CC) $(1)"
+@output=$$($(CC) $(1) 2>&1); status=$$?; \
+ printf '%s\n' "$$output" | awk '{print} tolower($$0) ~ /(^|[ :])warning([ :]|$$)/ {warn=1} END {exit warn}'; \
+ test $$? -eq 0 && test $$status -eq 0
+endef
+
 .PHONY: all check clean
+.DELETE_ON_ERROR:
+all: chset.cmd
 
-CMDINFO=cmdinfo
-RASM86=pcdev_rasm86
-DRC86=drccpm_cc
-DRCLINK86=drccpm_link
-RM=rm -f
+chset.cmd: $(OBJECTS)
+	$(call aztec,-target=cpm86 -o $@ $(OBJECTS))
 
-TOOLS=chset.cmd
+%.o: %.c Makefile $(wildcard *.h)
+	$(call aztec,$(CFLAGS) -c -o $@ $<)
 
-all: $(TOOLS)
+test/iochk.cmd: test/iochk.o function.o
+	$(call aztec,-target=cpm86 -o $@ $^)
 
-chset.cmd: main.obj chset.obj function.obj cpmif.obj Makefile
-	$(DRCLINK86) chset[map]=main,chset,function,cpmif
-	$(CMDINFO) $@
-
-cpmif.obj: cpmif.a86 Makefile
-	$(RASM86) $<
-
-%.obj: %.c Makefile $(wildcard *.h)
-	$(DRC86) -o$@ $<
+check: all test/iochk.cmd
+	cmdinfo chset.cmd
+	@output=$$(emu2 test/iochk.cmd) && printf '%s\n' "$$output" && \
+	 printf '%s\n' "$$output" | tr -d '\r' | grep -Fxq 'CHSET I/O checks passed'
 
 clean:
-	$(RM) *.sys *.loc *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn ccpmtest.img *.log
-	$(RM) *.loc *.mp? *.lnk *.map
-
-# Structural validation; byte comparisons or runtime checks are separate where available.
-check: all
-	@set -e; for file in $(TOOLS); do $(CMDINFO) $$file; done
+	$(RM) $(OBJECTS) chset.cmd test/iochk.o test/iochk.cmd
