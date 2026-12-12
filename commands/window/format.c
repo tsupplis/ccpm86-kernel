@@ -1,5 +1,5 @@
 /* Small formatter for the two conversions used by WINDOW/WMENU.
- * DRC's 16-bit small-model calling convention places all argument words on
+ * The 16-bit small-model calling convention places all argument words on
  * the stack after fmt. Keeping this here avoids linking the general printf
  * conversion engine into these small utilities. */
 format(dst,fmt) char *dst,*fmt;

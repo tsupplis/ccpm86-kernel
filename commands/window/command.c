@@ -96,6 +96,7 @@ w_command(tail) char *tail;
         if(v<0) return error("Could not interpret parameters in WINDOW CHANGE command.");
         values[k]=v;
     }
+    if(*cursor) return error("Could not interpret parameters in WINDOW CHANGE command.");
     if(cmd==0) { w_view(); return 1; }
     n=values[0]-window_first;
     if(!seen[0] || !w_read(n,&w)) {

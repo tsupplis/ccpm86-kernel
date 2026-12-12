@@ -3,6 +3,7 @@
  * disassembly. Keep the XIOS ABI and one-based public coordinates explicit.
  */
 #include "win.h"
+#include <string.h>
 WORD xdata=0;
 int window_first=0;
 char *colors[] = {"Black","Blue","Green","Cyan","Red","Magenta","Yellow","White"};
@@ -107,7 +108,7 @@ static int used,failed;
 static flush_record()
 {
     bdos(26,record);
-    if ((bdos(21,fcb)&255)!=0) failed=1;
+    if (!failed && (bdos(21,fcb)&255)!=0) failed=1;
     used=0;
     return 0;
 }
@@ -118,13 +119,15 @@ static out(c) int c;
     return 0;
 }
 static text(s) char *s; { while(*s) out(*s++); return 0; }
-static filename(s) char *s;
+static filename(s,fcb) char *s,*fcb;
 {
     int i,j,c;
     for(i=0;i<36;++i) fcb[i]=0;
     for(i=1;i<12;++i) fcb[i]=' ';
-    if(s[0] && s[1]==':') { fcb[0]=s[0]-'A'+1; s+=2; }
-    if(fcb[0]<0 || fcb[0]>16) return 0;
+    if(s[0] && s[1]==':') {
+        if(s[0]<'A' || s[0]>'P') return 0;
+        fcb[0]=s[0]-'A'+1; s+=2;
+    }
     j=1;
     while(*s && *s!='.') {
         c=*s++; if(j>8 || c<33 || c=='*' || c=='?' || c==':') return 0;
@@ -139,15 +142,78 @@ static filename(s) char *s;
     }
     return 1;
 }
+/* Work with fresh FCBs for each directory operation. OPEN/MAKE and file
+ * searches can change their extent fields. BDOS refuses a rename collision. */
+static int exists(char *name)
+{
+    char search[36];
+    int found;
+    memcpy(search,name,36);
+    bdos(26,record);
+    found=(bdos(17,search)&255)!=255;
+    memset(record,0,9);  /* no default password for subsequent file calls */
+    return found;
+}
+
+static int scratch_name(char *target, char *out, int kind)
+{
+    int digit;
+    memcpy(out,target,36);
+    out[9]=kind;
+    out[10]='$';
+    for(digit='0';digit<='9';++digit) {
+        out[11]=digit;
+        if(memcmp(out,target,12) && !exists(out)) return 1;
+    }
+    return 0;
+}
+
+static int move_file(char *from, char *to)
+{
+    char move[36];
+    memset(move,0,sizeof(move));
+    memcpy(move,from,12);
+    memcpy(move+16,to,12);
+    return (bdos(23,move)&255)!=255;
+}
+
+static void saved_copy(char *name)
+{
+    int i;
+    message("Previous snapshot saved as ");
+    if(name[0]) { conchar('A'+name[0]-1); conchar(':'); }
+    for(i=1;i<=8 && name[i]!=' ';++i) conchar(name[i]);
+    conchar('.');
+    for(i=9;i<=11;++i) conchar(name[i]);
+    message("\r\n");
+}
+
+/* Publish only a closed snapshot. Keep the previous file under a separate
+ * name during the two renames; retain and identify it if recovery fails. */
+static int publish(char *work, char *target)
+{
+    char backup[36];
+    if(!exists(target)) return move_file(work,target);
+    if(!scratch_name(target,backup,'B') || !move_file(target,backup)) return 0;
+    if(!move_file(work,target)) {
+        if(!move_file(backup,target)) saved_copy(backup);
+        return 0;
+    }
+    if((bdos(19,backup)&255)==255) saved_copy(backup);
+    return 1;
+}
+
 w_write(n,type,name) int n,type; char *name;
 {
     struct window w; int p,seg,r,c,row,col,nr,nc;
     char line[160];
     int end;
-    if(!filename(name)) { message("Filename requested is not an acceptable filename.\r\n"); return 0; }
+    char target[36],work[36];
+    if(!filename(name,target)) { message("Filename requested is not an acceptable filename.\r\n"); return 0; }
     if(!w_read(n,&w)) return 0;
-    bdos(19,fcb);
-    if((bdos(22,fcb)&255)==255) return 0;
+    if(!scratch_name(target,work,'W')) { bdos(26,128); return 0; }
+    memcpy(fcb,work,sizeof(fcb));
+    if((bdos(22,fcb)&255)==255) { bdos(26,128); return 0; }
     used=failed=0;
     if(type==2) {
         /* OEM SETUP writes the complete PC-window configuration. */
@@ -173,6 +239,8 @@ w_write(n,type,name) int n,type; char *name;
     }
     if(used) { while(used<127) out(26); out(26); }
     if((bdos(16,fcb)&255)==255) failed=1;
+    if(!failed && !publish(work,target)) failed=1;
+    if(failed) bdos(19,work);
     bdos(26,128);
     return !failed;
 }

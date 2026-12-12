@@ -17,6 +17,11 @@ WINDOW WRITE N=1 TYPE=SETUP,FILE=A:WSETUP.SUB
 `CHANGE` accepts geometry, viewport, tracking, display and color settings.
 `WRITE` supports `WINDOW`, `CONSOLE` and `SETUP`; SETUP exports all four
 windows. Files use 128-byte CP/M records with Ctrl-Z padding.
+Replacing a snapshot requires room for the complete new file on the same
+drive. WINDOW writes a temporary file with extension `W$0` through `W$9`,
+then briefly renames the previous snapshot to `B$0` through `B$9` while
+installing the new one. If restoring the previous name fails, WINDOW prints
+the backup name. A power loss between renames can also leave these files.
 
 ## WMENU
 
@@ -30,6 +35,8 @@ Color changes repaint existing text without clearing it. Write defaults to
 `WINDOWn.TXT` on the current drive.
 
 ## Build and check
+
+Both commands use Aztec C with `-Ospeed -squeeze` and the local XIOS adapter in `xios.asm`. Each CMD reserves its linked data and a 2 KiB stack.
 
 ```sh
 make -C commands/window

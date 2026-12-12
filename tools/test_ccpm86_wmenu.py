@@ -25,6 +25,8 @@ if not cdos:
     twist = str(R / "tools/pack_floppy_order.py")
     run("python3", twist, "untwist", stem + ".img", "boot.logical")
     run("cpmrm", "-f", "ccpm86-320", "boot.logical", "0:HELP.HLP")
+    (F / "old.txt").write_bytes(b"Previous snapshot\r\n\x1a")
+    run("cpmcp", "-f", "ccpm86-320", "boot.logical", "old.txt", "0:window0.txt")
     run("python3", twist, "twist", "boot.logical", stem + ".img")
 if cdos:
     run(
@@ -198,7 +200,12 @@ if not cdos:
     assert placed[row][1:] == "System Files Exist", placed
     assert scrolled[row][1:] == "ystem Files Exist", scrolled
     assert text("written").splitlines()[-1].startswith("N=0:"), text("written")
-    assert b"\0WINDOW0 TXT" in (F / (stem + ".img")).read_bytes()
+    run("python3", twist, "untwist", stem + ".img", "saved.logical")
+    run("cpmcp", "-f", "ccpm86-320", "saved.logical", "0:window0.txt", "saved.txt")
+    saved = (F / "saved.txt").read_bytes()
+    assert saved and b"Previous snapshot" not in saved and b"\r\n" in saved
+    names = run("cpmls", "-f", "ccpm86-320", "saved.logical").stdout.lower()
+    assert b"window0.w$" not in names and b"window0.b$" not in names
     assert (
         " 0     02   02   23    79    02   02     No    Color  Green   Blue"
         in text("view").replace("\ufffd", "")

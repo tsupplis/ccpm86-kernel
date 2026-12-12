@@ -307,8 +307,8 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `systat` | Inspect processes and system resources | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `tod` | Display or set date and time | — | Recompiled from MP/M-86 2.1 and adapted, Y2K patched |  |
 | `type` | Display a text file | — | Recompiled from CCP/M-86 3.1 and adapted |  |
-| `window` | Control console windows from commands | Original | C rewrite; shared modules in `commands/window` |  |
-| `wmenu` | Interactive console-window manager | Original | C rewrite; shared modules in `commands/window` |  |
+| `window` | Control console windows from commands | Original | Aztec C rewrite; shared modules in `commands/window` |  |
+| `wmenu` | Interactive console-window manager | Original | Aztec C rewrite; shared modules in `commands/window` |  |
 | `vcmode` | Set virtual-console background modes | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `asm80` | 8080 assembler | — | Translated using XLT86 from CP/M-80 2.2 and adapted | ✓ |
 | `hexcom` | Convert Intel HEX to COM binaries | — | HEXCOM 3.00-compatible C from [tpzasm](https://github.com/johnsonjh/tpzasm) | ✓ |

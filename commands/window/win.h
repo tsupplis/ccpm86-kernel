@@ -29,6 +29,10 @@ extern char *colors[];
 
 #ifdef HOST_TEST
 #include <stdio.h>
+#include <stdint.h>
+extern int host_bdos(int, intptr_t);
+#undef bdos
+#define bdos(fn,arg) host_bdos(fn,(intptr_t)(arg))
 #define format sprintf
 #else
 extern int format();

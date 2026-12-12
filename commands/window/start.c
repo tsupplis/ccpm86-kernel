@@ -1,3 +1,8 @@
 #include "win.h"
-/* DRC 1.11's small-model startup calls _main. */
-_main() { main(); bdos(0,0); }
+
+/* Enter before standard argument processing so WINDOW sees the raw tail. */
+void Croot(void)
+{
+    main();
+    bdos(0, 0);
+}
