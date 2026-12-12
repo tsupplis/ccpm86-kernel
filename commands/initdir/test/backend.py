@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import tempfile
 
-from check import check, MEDIA
+from check import check, BOOT, TARGET
 
 here = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as tmp:
@@ -20,4 +20,4 @@ with tempfile.TemporaryDirectory() as tmp:
     for source in ('backend.c','xios.asm','vector.asm'):
         build('-c', '-o', Path(source).stem+'.o', source)
     build('-o','backend.cmd','backend.o','ccpm.o','xios.o','vector.o')
-    check(MEDIA/'ccpm86.img', MEDIA/'ccpmtools.img', work/'backend.cmd', 'backend', None)
+    check(BOOT, TARGET, work/'backend.cmd', 'backend', None)

@@ -5,6 +5,8 @@ When stamps already exist, INITDIR offers to recover their directory space or
 clear them. Plain INITDIR copies both dates and the password-protection mode
 from each matching extended file control block (XFCB).
 
+INITDIR requires Concurrent BDOS 3.1 or later and accepts CP/M-format media.
+
 ## Historical handling of protected files
 
 Use `INITDIR B: [LEGACY]` or `INITDIR B: [LEGACY` to reproduce the original

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Exercise a supplied CMD on disposable 320 KiB CCP/M images."""
-import json
 import argparse
+from guest import Pce, Qemu
 from records import protected_files
 from pathlib import Path
-import select
 import subprocess
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[3]
 MEDIA = ROOT / 'media'
+CDOS_CONFIG = MEDIA / 'cdos86.cfg'
+BOOT = MEDIA / ('cdos86.img' if CDOS_CONFIG.is_file() else 'ccpm86.img')
+TARGET = MEDIA / ('cdostools.img' if CDOS_CONFIG.is_file() else 'ccpmtools.img')
 
 
 def run(*args):
@@ -27,7 +29,8 @@ def check(boot_image, target_image, binary, case, result_dir):
         logical, boot, target = (folder / name for name in ('logical.img', 'boot.img', 'target.img'))
         video = folder / 'video.bin'
         twist('untwist', boot_image, logical)
-        run('cpmrm', '-f', 'ccpm86-320', str(logical), '0:help.hlp')
+        if not CDOS_CONFIG.is_file():  # Reclaim the space occupied by CCP/M's help database.
+            run('cpmrm', '-f', 'ccpm86-320', str(logical), '0:help.hlp')
         run('cpmcp', '-f', 'ccpm86-320', str(logical), str(binary), '0:')
         twist('twist', logical, boot)
         twist('untwist', target_image, logical)
@@ -79,6 +82,7 @@ def check(boot_image, target_image, binary, case, result_dir):
             return sorted(data[i:i + 32] for i in range(4096, 6144, 32) if data[i] < 16)
 
         def disk(stamped=None, name=None):
+            guest.flush()
             twist('untwist', target, logical)
             data = logical.read_bytes()
             assert data[:4096] == before[:4096] and data[6144:] == before[6144:], 'non-directory data changed'
@@ -92,36 +96,11 @@ def check(boot_image, target_image, binary, case, result_dir):
             else:
                 assert all(data[i] != 33 for i in range(4096, 6144, 32)), 'stamp entries remain'
 
-        args = ['qemu-system-i386', '-machine', 'pc', '-accel', 'tcg', '-m', '16',
-                '-display', 'none', '-serial', 'none', '-monitor', 'none', '-qmp', 'stdio',
-                '-net', 'none', '-boot', 'a', '-no-fd-bootchk', '-no-reboot']
-        # Both images are temporary copies: writes must persist for validation.
-        for index, path in enumerate((boot, target)):
-            protection = ',readonly=on' if case == 'readonly' and index == 1 else ''
-            args += ['-drive', f'file={path},format=raw,if=floppy,index={index}{protection}']
-        process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, bufsize=0)
-
-        def receive():
-            assert select.select([process.stdout], [], [], 10)[0], 'QMP timeout'
-            return json.loads(process.stdout.readline())
-
-        def command(name, arguments=None):
-            process.stdin.write((json.dumps({'execute': name, 'arguments': arguments or {}}) + '\n').encode())
-            while True:
-                reply = receive()
-                if 'error' in reply:
-                    raise RuntimeError(reply['error'])
-                if 'return' in reply:
-                    return reply['return']
-
-        def hmp(text):
-            return command('human-monitor-command', {'command-line': text})
+        guest = Pce(CDOS_CONFIG, boot, target, case, video) if CDOS_CONFIG.is_file() else Qemu(boot, target, case, video)
+        type_command = guest.type_command
 
         def screen():
-            result = hmp(f'pmemsave 0xb8000 4000 "{video}"')
-            assert not result, result
-            data = video.read_bytes()
+            data = guest.screen()
             return '\n'.join(''.join(chr(c) if 32 <= c < 127 else ' '
                                      for c in data[row * 160:row * 160 + 160:2])
                              for row in range(25))
@@ -139,12 +118,6 @@ def check(boot_image, target_image, binary, case, result_dir):
         def prompt(text):
             lines = [line.strip() for line in text.splitlines()[:24] if line.strip()]
             return bool(lines) and lines[-1] == 'A>'
-
-        def type_command(text):
-            keys = {'\n': 'ret', ':': 'shift-semicolon', ' ': 'spc', '[': 'bracket_left', ']': 'bracket_right'}
-            for char in text:
-                hmp('sendkey ' + keys.get(char, char) + ' 50')
-                time.sleep(.12)
 
         def last_line(text):
             return [line.strip() for line in text.splitlines()[:24] if line.strip()][-1]
@@ -168,8 +141,6 @@ def check(boot_image, target_image, binary, case, result_dir):
             ], lines[-2:]
 
         try:
-            receive()
-            command('qmp_capabilities')
             wait(prompt)
             if case == 'readonly':
                 invoke()
@@ -322,14 +293,13 @@ def check(boot_image, target_image, binary, case, result_dir):
             disk(True)
             print('PASS: enable again; repeated access and cleanup')
         finally:
-            process.terminate()
-            process.wait(timeout=5)
+            guest.close()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--boot", type=Path, default=MEDIA / "ccpm86.img")
-    parser.add_argument("--target", type=Path, default=MEDIA / "ccpmtools.img")
+    parser.add_argument("--boot", type=Path, default=BOOT)
+    parser.add_argument("--target", type=Path, default=TARGET)
     parser.add_argument("--binary", type=Path, default=Path(__file__).resolve().parents[1] / "initdir.cmd")
     cases = ["normal", "compact", "full", "clear", "attribute", "multi", "legacy", "legacy-open", "readonly"]
     parser.add_argument("--case", choices=cases+["all"], default="all")
