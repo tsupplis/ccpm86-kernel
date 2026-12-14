@@ -11,10 +11,11 @@ multitasking CP/M-80 environment.** Unmodified 8080 CP/M 2.2 applications can
 run on separate consoles alongside native CP/M-86 commands. The PC-MODE
 edition can also run supported DOS programs at the same time.
 
-On an 8086 or 8088, or for software using Z80 instructions, `RUNZ80 NAME.COM`
-runs CP/M 2.2 programs with a 62 KiB TPA and native OS services. Software
-emulation is slower than V20 hardware execution. RUNZ80 ships on the 320 KiB
-tools disk and the 1.44 MB native system and development disks.
+`RUNZ80` provides **ultra fast** Z80 emulation for CP/M 2.2 programs.
+On an 8086 or 8088, or whenever a program uses Z80 instructions, run
+`RUNZ80 NAME.COM` to give it a 62 KiB TPA and native OS services.
+Software emulation is slower than V20 hardware execution. RUNZ80 ships on
+the 320 KiB tools disk and the 1.44 MB native system and development disks.
 
 Use `.zpm` to distinguish a Z80 program from a `.com` with the same base name.
 `RUNZ80 NAME` tries `NAME.ZPM` first and falls back to `NAME.COM` if absent.
