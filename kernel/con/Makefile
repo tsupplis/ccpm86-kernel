@@ -16,18 +16,25 @@ xios.con xiosnat.con: xios/pcdisks.lib $(XIOS_SOURCES) pcmode.lib ../../tools/bu
 	python3 ../../tools/build_ccpm86_xios.py $(basename $@)
 	@cmdinfo $@
 
-bdos.obj: $(wildcard *.bdo) uda.cic xioscb.def
-sup.h86: $(wildcard *.sup) patch.cod
-rtm.h86: $(wildcard *.rtm) s8087.lib
-supnat.h86: $(wildcard *.sup) patch.cod
-sup.h86 supnat.h86 rtm.h86: pd.def err.def sysdat.dat
+# Track shared layouts where they are assembled, before GENCMD or LINK86.
+CODE_H86 = sup.h86 supnat.h86 rtm.h86 cio.h86 mem.h86
+$(CODE_H86) sysdat.h86 bdos.obj: cpyright.def modfunc.def pd.def qd.def data.bdo
+$(CODE_H86) sysdat.h86: system.def uda.def sysdat.dat
+$(CODE_H86) bdos.obj: patch.cod
+$(CODE_H86): err.def uda.fmt
+
+bdos.obj: $(wildcard *.bdo) system.dat uda.cic xioscb.def
+sup.h86 supnat.h86: $(wildcard *.sup) modtab.def xioscb.def fcb.def acb.def \
+	enttab.def mem.def mpb.def clicb.def rsp.def pcb.def cmdh.def char.def \
+	vccb.def basep.fmt lstk.fmt vec.fmt xiosdat.fmt
+rtm.h86: $(wildcard *.rtm) s8087.lib modtab.def xioscb.def flg.def mem.def \
+	mpb.def sync.def cmdh.def apb.def vccb.def vec.fmt xiosdat.fmt
+cio.h86: $(wildcard *.cio) xioscb.def acb.def vccb.def char.def cmode.def cb.def
+mem.h86: $(wildcard *.mem) mem.def mpb.def lstk.fmt
 
 # Assemble the same modules with the native TMP personality selected.
 supnat.a86: sup.a86
 	sed 's/^native80 equ 0/native80 equ 1/' $< > $@
-cio.h86: $(wildcard *.cio) console.cio chario.cio uda.cic
-mem.h86: $(wildcard *.mem)
-sysdat.h86: sysdat.dat
 
 bdos.con: bdos.obj
 	$(LINK86) $@=$< '[data[origin[0]]]'

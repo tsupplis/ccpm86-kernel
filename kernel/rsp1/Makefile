@@ -13,6 +13,10 @@ SNIPPETS= serin.rsp serout.rsp tmp.rsp pin.rsp vout.rsp
 
 all: $(SNIPPETS)
 
+pin.obj vout.obj: comlit.lit mfunc.lit mxfunc.lit qd.lit vccb.lit
+pin.obj: sdpin.lit proces.lit uda.lit netpin.lit
+vout.obj: copyrt.lit fcb.lit sd.lit
+
 pin.rsp: pin.h86
 	$(GENCMD) $< 'data[b1000]'
 	mv $(basename $@).cmd $@

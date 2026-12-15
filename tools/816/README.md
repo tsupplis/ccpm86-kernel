@@ -10,9 +10,11 @@ python3 tools/816/test_816_native.py --pce /path/to/pce-ibmpc --cpu 8088
 
 The V20/V30 runs boot the packaged native image. They exercise explicit and
 bare COM lookup, CMD precedence, empty and oversized files, the command tail
-and both default FCBs through direct launch and BDOS 47 CHAIN. A native
-memory holder forces a failed launch while another guest is blocked. The
-test resumes that guest, releases memory and retries the failed command.
+and both default FCBs through direct launch and BDOS 47 CHAIN. With a guest
+blocked on console 0, two copies of MEMHOLD reserve 160 KiB each on consoles
+1 and 3. This stays below the 256 KiB per-process limit and leaves room on
+the packaged images for CHAIN80 or RUN80 on console 2, but too little for
+another guest. The test releases both holders and retries the failed launch.
 The same run checks preemption, ABORT and independent file contents in two
 user areas. Supply `--vtl2 /path/to/vtl2.com` to run a real interpreter too.
 The 8088 run checks the unsupported-CPU diagnostic and return to TMP.

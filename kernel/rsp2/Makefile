@@ -13,6 +13,9 @@ SNIPPETS= dir.rsp abort.rsp echo.rsp clock.rsp
 
 all: $(SNIPPETS)
 
+dirrsp.obj rabt.obj: copyrt.lit comlit.lit mfunc.lit proces.lit qd.lit
+dirrsp.obj: dirm.plm pager.lit
+
 abort.rsp: abort.h86
 	$(GENCMD) $< 'data[b1000]'
 	mv $(basename $@).cmd $@
@@ -56,9 +59,6 @@ dir.loc: rhdir.obj dirrsp.obj
 
 clean:
 	rm -f *.obj *.h86 *.sym *.lst *.rsp *.cmd *.loc *.lnk *.mp?
-
-
-dirrsp.obj: dirm.plm $(wildcard *.lit)
 
 .PHONY: all clean
 .DELETE_ON_ERROR:

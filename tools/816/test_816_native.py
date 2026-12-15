@@ -81,6 +81,29 @@ def native_user0_launch(m):
     m.wait("User Number = 0", prompt="B>")
 
 
+def hold_memory(m):
+    # Split the reservation across consoles 1 and 3 to stay below MMP.
+    # Console 2 must still be able to start CHAIN80 or RUN80.
+    m.command("b:memhold")
+    m.wait("MEMORY HELD")
+    switch_console(m, 3)
+    m.wait("A>", prompt="A>")
+    m.command("b:memhold")
+    m.wait("MEMORY HELD")
+    switch_console(m, 2)
+    m.wait("A>", prompt="A>")
+
+
+def release_memory(m, first_prompt):
+    for console, prompt in ((1, first_prompt), (3, "A>")):
+        switch_console(m, console)
+        m.wait("MEMORY HELD")
+        m.send("key x")
+        m.wait("MEMORY HELD", prompt=prompt)
+    switch_console(m, 2)
+    m.wait("Not enough memory", prompt="A>")
+
+
 def memory_recovery(m):
     # A remains blocked in BDOS on console 0 while a third console tries
     # to start a new guest under pressure. Release memory only after A exits.
@@ -88,10 +111,7 @@ def memory_recovery(m):
     m.wait("A>", prompt="A>")
     m.command("b:")
     m.wait("B>", prompt=True)
-    m.command("memhold")
-    m.wait("MEMORY HELD")
-    switch_console(m, 2)
-    m.wait("A>", prompt="A>")
+    hold_memory(m)
     m.command("b:args.com a:one.txt b:two.bin")
     m.wait("Not enough memory", prompt="A>")
     m.command("b:chain80")
@@ -100,10 +120,7 @@ def memory_recovery(m):
     switch_console(m, 0)
     m.send("key a")
     m.wait("A RESUMED", prompt=True)
-    switch_console(m, 1)
-    m.send("key x")
-    m.wait("MEMORY HELD", prompt=True)
-    switch_console(m, 2)
+    release_memory(m, "B>")
     m.command("b:args.com a:one.txt b:two.bin")
     m.wait("BASE PAGE OK", prompt="A>")
     switch_console(m, 1)
@@ -183,24 +200,16 @@ def launcher(m, cpu, pcmode):
         m.send("key +Ctrl +Alt 1 -Alt -Ctrl")
         assert "SPIN PASSED" not in m.wait("SPIN RUNNING")
         m.wait("SPIN PASSED", prompt="A>")
-        # MEM limits any one process to MMP. Keep a guest allocated as well
-        # so the machine actually lacks room for the next 64 KiB TPA.
+        # Keep the first guest alive across the failed launch and retry.
         m.command(command + " b:c.com")
         m.wait("C ENTERED")
         m.send("key +Ctrl +Alt 2 -Alt -Ctrl")
         m.wait("DOS COM OK", prompt="A>")
-        m.command("b:memhold")
-        m.wait("MEMORY HELD")
-        m.send("key +Ctrl +Alt 3 -Alt -Ctrl")
-        m.wait("A>", prompt="A>")
+        hold_memory(m)
         m.command(command + " b:args a:one.txt b:two.bin")
-        m.wait("Not enough memory", prompt="A>")
-        m.send("key +Ctrl +Alt 2 -Alt -Ctrl")
-        m.wait("MEMORY HELD")
-        m.send("key x")
-        m.wait("MEMORY HELD", prompt="A>")
-        m.send("key +Ctrl +Alt 3 -Alt -Ctrl")
-        m.wait("Not enough memory", prompt="A>")
+        # A shell failure to load RUN80 would say "Command error: ...".
+        m.wait("\nNot enough memory\n", prompt="A>")
+        release_memory(m, "A>")
         m.command(command + " b:args a:one.txt b:two.bin")
         m.wait("BASE PAGE OK", prompt="A>")
         m.send("key +Ctrl +Alt 1 -Alt -Ctrl")
