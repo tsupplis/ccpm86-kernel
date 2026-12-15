@@ -551,22 +551,38 @@ command_builtin_entry:
 original_user_dispatch:
 	call	match_original_builtin
 	jnz	original_memory_dispatch
-	mov	si,program_fcb
-	mov	di,.command_tail_pointer
-	cmp	di,00h
+	; Read the original operand. A filename parse strips drive and type.
+	mov	si,.command_tail_pointer
+	or	si,si
 	jz	user_show
-	inc	di
-	call	parse_command_filename
-	cmp	cx,00h
+	sub	si,saved_command_text
+	add	si,command_text+1
+	cld
+user_space:
+	lodsb
+	cmp	al,' '
+	je	user_space
+	cmp	al,09h
+	je	user_space
+	or	al,al
+	jz	user_invalid
+	mov	dl,al
+	mov	dh,' '
+	lodsb
+	or	al,al
+	jz	user_number
+	cmp	al,09h
+	je	user_tail
+	mov	dh,al
+user_tail:
+	lodsb
+	cmp	al,' '
+	je	user_tail
+	cmp	al,09h
+	je	user_tail
+	or	al,al
 	jnz	user_invalid
-	; Only one argument, with at most two digits.
-	or	bx,bx
-	jnz	user_invalid
-	cmp	byte ptr .program_fcb+3,' '
-	jne	user_invalid
-	mov	si,program_fcb
-	inc	si
-	mov	dx,[si]
+user_number:
 	mov	ch,030h
 	call	parse_three_digits
 	cmp	bl,0fh

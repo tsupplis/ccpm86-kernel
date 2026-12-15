@@ -392,23 +392,30 @@ try_builtin:	    mov si,offset fcb ! inc si
 		    push cs ! pop es
 		    mov cx,4 ! repz cmpsw
 		    jnz notuser
-			mov si,offset fcb
-			mov di,parseret
-			cmp di,0 ! je pruser
-			    inc di
-			    call parsefilename
-			    cmp cx,0 ! jne usererr
-			    ; Only one argument, with at most two digits.
-			    or bx,bx ! jnz usererr
-			    cmp byte ptr fcb+3,' ' ! jne usererr
-			      mov si,offset fcb
-			      inc si
-			      mov dx,[si]
-			      call a_to_b
-			      cmp bl,15 ! ja usererr
-				mov dl,bl
-				call setuser
-				jmp pruser
+		    ; Read the original operand. A filename parse strips drive and type.
+		    mov si,parseret
+		    or si,si ! jz pruser
+		    sub si,offset savebuf
+		    add si,offset clicb_cmd+1
+		    cld
+user_space:	    lodsb
+		    cmp al,' ' ! je user_space
+		    cmp al,tab ! je user_space
+		    or al,al ! jz usererr
+		    mov dl,al ! mov dh,' '
+		    lodsb
+		    or al,al ! jz user_number
+		    cmp al,tab ! je user_tail
+		    mov dh,al
+user_tail:	    lodsb
+		    cmp al,' ' ! je user_tail
+		    cmp al,tab ! je user_tail
+		    or al,al ! jnz usererr
+user_number:	    call a_to_b
+		    cmp bl,15 ! ja usererr
+		    mov dl,bl
+		    call setuser
+		    jmp pruser
 usererr:		      mov dx,offset usererrmsg
 			      call printstring
 pruser:			mov dx,offset usermsg

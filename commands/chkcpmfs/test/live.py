@@ -16,7 +16,7 @@ KEEP = {"CCPM.SYS", "SET.CMD", "SHOW.CMD"}
 
 def local_system():
     markers = {
-        "cpm86": ROOT / "cpm86-320.cfg",
+        "cpm86": ROOT / "media/cpm86-320.cfg",
         "ccpm86": MEDIA / "ccpm86.cfg",
         "cdos": MEDIA / "cdos86.cfg",
     }
@@ -110,7 +110,7 @@ def prepare_system(folder, system, disk_format, cwd):
     base=prepare_empty(folder, system, cwd)
     convert(base,logical,'untwist',cwd)
     if system=='cpm86':
-        sources=[ROOT/'cpm.sys',COMMAND/'chkcpmfs.cmd',ROOT/'commands/stat/stat.cmd']
+        sources=[ROOT/'kernel' / 'cpm.sys',COMMAND/'chkcpmfs.cmd',ROOT/'commands/stat/stat.cmd']
     else:
         sources=[ROOT/'kernel/sysgen/ccpm.sys',COMMAND/'chkcpmfs.cmd',
                  ROOT/'commands/set/set.cmd',ROOT/'commands/show/show.cmd']
@@ -201,8 +201,8 @@ def boot(folder, system, system_image, target, drive="B", *, initially_read_only
     before_target = (folder / "second.img").read_bytes()
 
     if system == "cpm86":
-        config = (ROOT / "cpm86-320.cfg").read_text()
-        config = replace_required(config, 'path = "rom"', f'path = "{MEDIA / "rom"}"')
+        config = (ROOT / "media/cpm86-320.cfg").read_text()
+        config = replace_required(config, 'path = "rom"', f'path = "{ROOT / "media/rom"}"')
         system_name, target_name = "cpm86-320-at.img", "cpm86-320-dev.img"
     else:
         config_name = "cdos86.cfg" if system == "cdos" else "ccpm86.cfg"
@@ -273,7 +273,7 @@ def main():
     system = local_system()
     if args.formats is None:
         args.formats = [320, 720, 1200, 1440]
-    cwd = ROOT if system == "cpm86" else MEDIA
+    cwd = MEDIA
     disk_format = "cpm86-320" if system == "cpm86" else "ccpm86-320"
     with tempfile.TemporaryDirectory(prefix=f"chkcpmfs-{system}-") as directory:
         folder = Path(directory)
