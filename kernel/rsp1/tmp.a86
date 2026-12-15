@@ -259,12 +259,11 @@ startup:
 		; echo newline
 	    mov dl,lf ! call prchar
 
-		; make sure not a null command
 	    lea bx,clicb_cmd
+deblank:	; Function 10 returns a count. Stop before reading old text.
 	    cmp read_blen,0 ! jne have_command
                     jmp gonextcmd
 have_command:
-deblank:
 	    cmp byte ptr [bx],' ' ! je zapblank
 	    cmp byte ptr [bx],tab ! jne noblanks
 zapblank:
@@ -381,8 +380,11 @@ goodparse:	    mov parseret,bx
 			mov bl,read_blen
 			add bx,offset savebuf
 haveatail:	    mov byte ptr [bx],'$' ! inc bx
-		    cmp fcb,0 ! je try_builtin
-			jmp not_builtin
+		    ; An explicit drive or extension selects an external command.
+		    cmp fcb,0 ! jne qualified_cmd
+		    cmp word ptr fcb+9,'  ' ! jne qualified_cmd
+		    cmp byte ptr fcb+11,' ' ! je try_builtin
+qualified_cmd:	    jmp not_builtin
 			; is it USER command?
 
 try_builtin:	    mov si,offset fcb ! inc si
@@ -395,7 +397,10 @@ try_builtin:	    mov si,offset fcb ! inc si
 			cmp di,0 ! je pruser
 			    inc di
 			    call parsefilename
-			    cmp cx,0 ! jne pruser
+			    cmp cx,0 ! jne usererr
+			    ; Only one argument, with at most two digits.
+			    or bx,bx ! jnz usererr
+			    cmp byte ptr fcb+3,' ' ! jne usererr
 			      mov si,offset fcb
 			      inc si
 			      mov dx,[si]
@@ -443,9 +448,6 @@ prprinter:		mov dx,offset printermsg
 			jmp nextcommand
 notprinter:
 ; These commands share TMP's existing console, stack and buffers.
-    ; An explicit file extension still selects an external command.
-    cmp word ptr fcb+9,'  ' ! jne builtin_external
-    cmp byte ptr fcb+11,' ' ! jne builtin_external
     mov di,offset clscmd ! call match_builtin
     jne try_sysdisk
     mov dx,offset cls_sequence ! call printstring

@@ -3,7 +3,7 @@ FORMAT = ccpm86-320
 TWIST = $(PYTHON) ../tools/pack_floppy_order.py
 CPMCP = cpmcp -f $(FORMAT)
 
-.PHONY: all test check check-media check-qemu clean
+.PHONY: all test check check-media check-pce clean
 .DELETE_ON_ERROR:
 SMALL_IMAGES = ccpm86.img ccpmtools.img ccpmext.img ccpmdev.img ccpmmaint.img ccpmnative.img ccpmdos.img
 LARGE_IMAGES = ccpm86-1440.img ccpmnative-1440.img ccpmdev-1440.img
@@ -300,7 +300,7 @@ check-media: all check-large
 
 check: test
 
-check-qemu: check-media
+check-pce: check-media
 	$(PYTHON) ../tools/test_ccpm86_boot.py
 
 test: ccpm86.img ccpmtools.img

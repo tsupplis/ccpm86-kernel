@@ -58,14 +58,10 @@ Subsets, directory slots, Type and Copy use the filesystem adapter.
 make                       # Aztec 4.3 FM.CMD
 make check                 # native build + all host contract suites
 python3 test/browse.py      # CDOS-specific FAT/CP/M PCE regression
-python3 test/compat.py --cdos /path/to/cdos41-kernel --ccpm /path/to/ccpm86-kernel
 ```
 
-`compat.py` uses one FM binary across CDOS, CCP/M PCTMP and CCP/M TMP.
-It checks rendering, CP/M user selection, native child launch/return, Type,
-Copy with extracted-byte verification and exit. CDOS and CCP/M PCTMP also run
-a DOS 1 COM probe. `make check` includes 18 host programs and the architecture
-check; these cover disabled-action dispatch and rejected FAT calls on CCP/M.
+`make check` runs 18 host programs and the architecture check. They cover
+disabled-action dispatch and rejected FAT calls on CCP/M.
 
 PCE tests use disposable disks and close their own emulator. The native display
 releases the screen mutex before input or BDOS I/O. Host tests inject filesystem,

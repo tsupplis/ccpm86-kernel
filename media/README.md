@@ -76,7 +76,7 @@ Never use cpmtools directly on a physical 320 KB image: head 1 has reversed cyli
 | `make test` / `make check` | Launch PCE |
 | `./ccpm86 vga` | Launch the PCE VGA configuration |
 | `make check-media` | Verify all ten distributions and their payloads |
-| `make check-qemu` | Boot all three system disks; exercise consoles, HELP, SDIR, SYSDISK, SETDEF, DREDIX and windows |
+| `make check-pce` | Boot all three system disks; exercise consoles, HELP, SDIR, SYSDISK, SETDEF, DREDIX and windows |
 
 For WINDOW and WMENU, mount `ccpmtools.img` in B: and run `B:WINDOW VIEW`
 or `B:WMENU`. DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT and INITDIR are on the separate bootable maintenance
@@ -106,22 +106,13 @@ Mount `ccpmdev.img` as a data disk after booting any system disk.
 Drive defaults, allocation settings and buffers are in
 `../kernel/sysgen/genccpm.in`; patch details are in `../PATCHES.md`.
 
-A manual QEMU session:
-
-```sh
-qemu-system-i386 -m 16 -no-fd-bootchk -boot a \
-  -drive file=ccpm86.img,format=raw,if=floppy,index=0 \
-  -drive file=ccpmtools.img,format=raw,if=floppy,index=1
-```
-
-The DRI media byte at offset 511 is `01`, so `-no-fd-bootchk` is required.
-Automated QEMU checks use snapshots and leave images unchanged.
+The automated PCE checks boot temporary disk copies and leave the images unchanged.
 
 Inspect a generated disk:
 
 ```sh
-python3 ../tools/pack_floppy_order.py untwist ccpm86.img /tmp/ccpm-logical.img
-cpmls -f ccpm86-320 /tmp/ccpm-logical.img
+python3 ../tools/pack_floppy_order.py untwist ccpm86.img ccpm-logical.img
+cpmls -f ccpm86-320 ccpm-logical.img
 ```
 
 After manual cpmtools edits, twist the logical copy back to physical order.

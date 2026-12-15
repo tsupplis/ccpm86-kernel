@@ -1,24 +1,80 @@
 #!/usr/bin/env python3
-"""Boot the three system images in an isolated QEMU VM and exercise the console."""
-import json
+"""Boot the three system images in PCE and exercise the console."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import os
 from pathlib import Path
 import re
-import select
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
-MEDIA = Path(__file__).resolve().parent.parent / 'media'
+sys.path.insert(0, str(Path(__file__).resolve().parent / '816'))
+from test_816 import MEDIA, Monitor, write_config
 
 
-def check_recall(type_command, hmp, wait_for, shortcut):
+class Console(Monitor):
+    """Drive the XT keyboard and sample VGA text and attributes together."""
+
+    def key(self, name):
+        self.send('key ' + name + '\nc 28000')
+
+    def type_command(self, text):
+        keys = {'\n': 'Return', ' ': 'Space', '.': 'Period', ':': '+Shift Semicolon -Shift',
+                ',': 'Comma', '(': '+Shift 9 -Shift', ')': '+Shift 0 -Shift', '=': 'Equal',
+                '*': '+Shift 8 -Shift', ';': 'Semicolon', '?': '+Shift Slash -Shift',
+                '\t': 'Tab', '[': 'LeftBracket', ']': 'RightBracket'}
+        for char in text:
+            self.key(keys.get(char, char))
+
+    def display(self):
+        data = self.memory('b800:0', 4000)
+        text = '\n'.join(''.join(chr(c) if 32 <= c < 127 else ' '
+                                 for c in data[row * 160:row * 160 + 160:2])
+                         for row in range(25))
+        return text, data
+
+    def wait_for(self, predicate, seconds=25):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            text, data = self.display()
+            if predicate(text):
+                return text, data
+            if 'Interrupt from' in text or 'Read Error' in text:
+                raise RuntimeError(text)
+        raise RuntimeError('Boot/command timed out:\n' + text)
+
+
+@contextmanager
+def boot(first, second):
+    """Boot private copies on an XT with only A: and B: installed."""
+    with tempfile.TemporaryDirectory(prefix='ccpm-pce-') as tmp:
+        folder = Path(tmp)
+        shutil.copyfile(first, folder / 'ccpm86.img')
+        shutil.copyfile(second, folder / 'ccpmtools.img')
+        write_config(folder, '8088')
+        cfg = folder / 'test.cfg'
+        cfg.write_text(re.sub(r'floppy_disk_drives\s*=\s*\d+', 'floppy_disk_drives = 2',
+                              cfg.read_text()))
+        with subprocess.Popen(['pce-ibmpc', '-c', cfg.name, '-t', 'null', '-g', 'vga'],
+                              cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, text=True,
+                              env=dict(os.environ, TZ='UTC', SDL_AUDIODRIVER='dummy',
+                                       SDL_VIDEODRIVER='dummy')) as proc:
+            try:
+                monitor = Console(proc, folder)
+                yield monitor
+                monitor.send('q')
+                if proc.wait(timeout=10):
+                    raise RuntimeError('PCE failed on exit')
+            finally:
+                proc.kill()
+
+
+def check_recall(type_command, key, wait_for, shortcut):
     """Exercise single-line recall through the real keyboard, CIO and TMP."""
-    def key(name):
-        reply = hmp('sendkey ' + name + ' 50')
-        assert not reply, reply
-        time.sleep(.12)
-
     def current(expected):
         # The current input is the last nonblank line above the status row.
         def matches(text):
@@ -28,45 +84,45 @@ def check_recall(type_command, hmp, wait_for, shortcut):
         return wait_for(matches)
 
     # No saved line yet.  Comment commands avoid launching a program.
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current('')
     type_command(';recallone\n')
     current('')
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current(';recallone')
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current(';recallone')
     type_command('x')
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current(';recallonex')
-    key('backspace')
+    key('Backspace')
     type_command('y\n')
     current('')
 
     # A new accepted line replaces the only saved line.  Blank submission
     # and abandoning an edit with ^U retain it.
     type_command('\n')
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current(';recalloney')
-    key('ctrl-u')
-    key('ctrl-w')
+    key('+Ctrl u -Ctrl')
+    key('+Ctrl w -Ctrl')
     current(';recalloney')
-    key('ctrl-x')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
 
-    shortcut('ctrl-alt-2', 1)
-    key('ctrl-w')
+    shortcut('+Ctrl +Alt 2 -Alt -Ctrl', 1)
+    key('+Ctrl w -Ctrl')
     current('')
     type_command(';otherconsole\n')
     current('')
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current(';otherconsole')
-    key('ctrl-x')
-    shortcut('ctrl-alt-1', 0)
-    key('ctrl-w')
+    key('+Ctrl x -Ctrl')
+    shortcut('+Ctrl +Alt 1 -Alt -Ctrl', 0)
+    key('+Ctrl w -Ctrl')
     current(';recalloney')
-    key('ctrl-x')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
     # A full prompt stays editable. Return submits it and enables recall.
@@ -75,31 +131,27 @@ def check_recall(type_command, hmp, wait_for, shortcut):
     current(full)
     type_command('\n')
     current('')
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current(full)
     type_command('z')
     current(full)
-    key('backspace')
-    key('backspace')
+    key('Backspace')
+    key('Backspace')
     type_command('x')
     current(full[:-2] + 'x')
     type_command('\n')
     current('')
-    key('ctrl-w')
+    key('+Ctrl w -Ctrl')
     current(full[:-2] + 'x')
-    key('ctrl-x')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
     print('single-line recall: replacement, editing, blank/^U, console isolation and full-buffer recall passed')
 
 
 
-def check_editor(type_command, hmp, wait_for, shortcut):
+def check_editor(type_command, key, wait_for, shortcut):
     """Edit real Function 10 input using control keys and native navigation."""
-    def key(name):
-        assert not hmp('sendkey ' + name + ' 50')
-        time.sleep(.12)
-
     def current(expected):
         expanded = ('A>' + expected).expandtabs(8)
         def matches(text):
@@ -107,139 +159,139 @@ def check_editor(type_command, hmp, wait_for, shortcut):
             return ''.join(lines).endswith(expanded)
         return wait_for(matches)
 
-    key('down')
+    key('Down')
     current('')
     type_command(';abcd')
-    key('ctrl-a')
-    key('ctrl-a')
-    key('down')
+    key('+Ctrl a -Ctrl')
+    key('+Ctrl a -Ctrl')
+    key('Down')
     type_command('x')
     current(';abxcd')
-    key('ctrl-f')
-    key('ctrl-g')
+    key('+Ctrl f -Ctrl')
+    key('+Ctrl g -Ctrl')
     current(';abxc')
-    key('ctrl-b')
-    key('ctrl-f')
+    key('+Ctrl b -Ctrl')
+    key('+Ctrl f -Ctrl')
     type_command('z')
     current(';zabxc')
-    key('ctrl-b')
-    key('ctrl-b')
+    key('+Ctrl b -Ctrl')
+    key('+Ctrl b -Ctrl')
     type_command('e\n')
     current('')
-    key('up')
+    key('Up')
     current(';zabxce')
-    key('home')
-    key('up')                   # Up is exactly ^W: nonempty means End.
+    key('Home')
+    key('Up')                   # Up is exactly ^W: nonempty means End.
     type_command('f')
     current(';zabxcef')
-    key('home')
-    key('right')
+    key('Home')
+    key('Right')
     type_command('q')
     current(';qzabxcef')
-    key('end')
-    key('left')
-    key('delete')
+    key('End')
+    key('Left')
+    key('Delete')
     current(';qzabxce')
-    key('backspace')
+    key('Backspace')
     current(';qzabxc')
-    key('home')
-    key('right')
-    key('ctrl-k')
+    key('Home')
+    key('Right')
+    key('+Ctrl k -Ctrl')
     type_command('fresh')
     current(';fresh')
-    key('home')
-    key('ctrl-x')               # Nothing to delete to the left of Home.
+    key('Home')
+    key('+Ctrl x -Ctrl')               # Nothing to delete to the left of Home.
     current(';fresh')
     for _ in range(3):
-        key('right')
-    key('ctrl-x')
+        key('Right')
+    key('+Ctrl x -Ctrl')
     # Prefix removal must retain the suffix in the actual returned buffer.
-    key('home')
+    key('Home')
     type_command(';')
     current(';esh')
-    key('end')
-    key('ctrl-x')
+    key('End')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
 
     type_command(';a\tbc')
-    key('home')
-    key('right')
-    key('right')
+    key('Home')
+    key('Right')
+    key('Right')
     type_command('z')
     current(';az\tbc')
-    key('right')               # Cross the tab as one buffer character.
-    key('backspace')
+    key('Right')               # Cross the tab as one buffer character.
+    key('Backspace')
     current(';azbc')
-    key('end')
-    key('ctrl-x')
+    key('End')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
 
     # Retyping and physical newlines must preserve the logical cursor.
     type_command(';abc')
-    key('left')
-    key('ctrl-r')
+    key('Left')
+    key('+Ctrl r -Ctrl')
     type_command('x\n')
     current('')
-    key('up')
+    key('Up')
     current(';abxc')
-    key('left')
-    key('ctrl-e')
+    key('Left')
+    key('+Ctrl e -Ctrl')
     type_command('y\n')
     current('')
-    key('up')
+    key('Up')
     current(';abxyc')
-    key('end')
-    key('ctrl-x')
+    key('End')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
 
     type_command(';a')
-    key('ctrl-d')               # Literal ^D displays in two screen cells.
+    key('+Ctrl d -Ctrl')               # Literal ^D displays in two screen cells.
     type_command('b')
-    key('home')
+    key('Home')
     for _ in range(3):
-        key('right')
-    key('left')
-    key('delete')
+        key('Right')
+    key('Left')
+    key('Delete')
     current(';ab')
-    key('end')
-    key('ctrl-x')
+    key('End')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
 
     wrapped = ';' + 'a' * 77 + 'bcd'
     type_command(wrapped)
-    key('home')
-    key('end')
+    key('Home')
+    key('End')
     for _ in range(3):
-        key('left')
+        key('Left')
     type_command('x')
     current(wrapped[:-3] + 'xbcd')
     # The cursor remains inside the line across a console switch.
-    shortcut('ctrl-alt-2', 1)
+    shortcut('+Ctrl +Alt 2 -Alt -Ctrl', 1)
     type_command(';side')
-    key('home')
-    key('end')
-    key('ctrl-x')
+    key('Home')
+    key('End')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
-    shortcut('ctrl-alt-1', 0)
+    shortcut('+Ctrl +Alt 1 -Alt -Ctrl', 0)
     type_command('y')
     current(wrapped[:-3] + 'xybcd')
     type_command('\n')          # Return from the middle accepts the suffix.
     current('')
-    key('up')
+    key('Up')
     current(wrapped[:-3] + 'xybcd')
-    key('end')
-    key('ctrl-x')
+    key('End')
+    key('+Ctrl x -Ctrl')
     type_command('\n')
     current('')
     print('line editor: insertion/deletion, controls, arrows/Home/End, Up=^W, tabs, control widths, retype, wrapping and console switching passed')
 
 
 
-def check_shell(type_command, hmp, wait_for):
+def check_shell(type_command, wait_for):
     """Check TMP help aliases and diagnostics through actual console input."""
     def prompt(text):
         lines = [line.rstrip() for line in text.splitlines()[:24] if line.strip()]
@@ -403,11 +455,11 @@ def check_setdef(type_command, wait_for, shortcut):
         command('a:setdef ' + bad, 'Usage: SETDEF')
         command('a:setdef', ('path', 'B:,B:,*,A:'))
     command('a:setdef \t b: , a: \t', ('path', 'B:,A:'))
-    shortcut('ctrl-alt-2', 1)
+    shortcut('+Ctrl +Alt 2 -Alt -Ctrl', 1)
     command('setdef', ('path', '*'))
     command('sdptest', 'PATH A DEFAULT A')
     command('setdef a:', ('path', 'A:'))
-    shortcut('ctrl-alt-1', 0)
+    shortcut('+Ctrl +Alt 1 -Alt -Ctrl', 0)
     command('a:setdef', ('path', 'B:,A:'))
     command('a:setdef c:', ('path', 'C:'))
     command('sysfall', 'PATH A DEFAULT A')
@@ -428,9 +480,9 @@ def check_setdef(type_command, wait_for, shortcut):
     command('a:setdef', ('path', '*'), 'B')
     type_command('a:\n')
     wait_for(prompt)
-    shortcut('ctrl-alt-2', 1)
+    shortcut('+Ctrl +Alt 2 -Alt -Ctrl', 1)
     command('setdef *', ('path', '*'))
-    shortcut('ctrl-alt-1', 0)
+    shortcut('+Ctrl +Alt 1 -Alt -Ctrl', 0)
     print('SETDEF: defaults, ordering, explicit drive, absent drive, duplicates, '
           'syntax atomicity, console isolation, working drive, SUBMIT/chain and fixed SYS fallback passed', flush=True)
 
@@ -474,14 +526,14 @@ def check_subsearch(type_command, wait_for, shortcut):
     command('onlysub ' + 'x' * 112, 'SCRIPT B ' + 'X' * 12)
     command('onlysub ' + 'x' * 113, 'Command tail too long for SUBMIT')
     command('onlysub ' + 'x' * 119, 'Command tail too long for SUBMIT')
-    shortcut('ctrl-alt-2', 1)
+    shortcut('+Ctrl +Alt 2 -Alt -Ctrl', 1)
     command('a:setdef', ('order', 'CMD,DOS'))
     command('a:setdef b:,a: [order=(cmd,sub)]', ('order', 'CMD,SUB'))
     command('onlysub isolated', 'SCRIPT B ISOLATED')
     command('a:setdef [order=(cmd)]', ('order', 'CMD'))
     command('onlysub', 'Command not found. Use ? for help')
     command('a:setdef *', ('path', '*'))
-    shortcut('ctrl-alt-1', 0)
+    shortcut('+Ctrl +Alt 1 -Alt -Ctrl', 0)
     command('a:setdef', ('order', 'CMD,SUB'))
     command('sysdisk b:', 'System disk is B:')
     command('onlysub', 'SUBMIT.CMD not found')
@@ -493,224 +545,154 @@ def check_subsearch(type_command, wait_for, shortcut):
 
 
 def check(image, second):
-    qemu = shutil.which('qemu-system-i386')
-    if not qemu:
-        raise SystemExit('boot check requires qemu-system-i386')
     with tempfile.TemporaryDirectory(prefix='ccpm-boot-') as temporary:
-        memory = Path(temporary) / 'video.bin'
-        with (Path(temporary) / 'qemu.log').open('w') as log:
-            args = [qemu, '-machine', 'pc', '-accel', 'tcg', '-m', '16',
-                    '-display', 'none', '-serial', 'none', '-monitor', 'none',
-                    '-qmp', 'stdio', '-net', 'none', '-boot', 'a',
-                    '-no-fd-bootchk', '-no-reboot', '-snapshot',
-                    '-rtc', 'base=2026-10-19T12:34:56,clock=vm']
-            disks = (search_fixtures(temporary, image, second)
-                     if image.name == 'ccpm86.img' else (image, second))
-            if image.name == 'ccpmtools.img':
-                # The released tools disk is data-only. Give the smoke-test
-                # copy a kernel and normal TOD startup before booting it.
-                logical = Path(temporary) / 'tools.logical.img'
-                bootable = Path(temporary) / 'tools.boot.img'
-                twist = MEDIA.parent / 'tools/pack_floppy_order.py'
-                window = MEDIA.parent / 'commands/window'
-                subprocess.run(['make', '-C', str(window), 'livetest.cmd'],
-                               check=True, stdout=log, stderr=log)
-                subprocess.run(['python3', str(twist), 'untwist',
-                                str(image), str(logical)], check=True)
-                subprocess.run(['cpmrm', '-f', 'ccpm86-320', str(logical),
-                                '0:asm86.cmd', '0:genccpm.cmd'], cwd=MEDIA, check=True)
-                subprocess.run(['cpmcp', '-f', 'ccpm86-320', str(logical),
-                                str(MEDIA.parent / 'commands/date/date.cmd'),
-                                str(MEDIA.parent / 'kernel/sysgen/ccpm.sys'),
-                                str(MEDIA / 'startup.0'),
-                                str(window / 'livetest.cmd'), '0:'],
-                               cwd=MEDIA, check=True)
-                subprocess.run(['python3', str(twist), 'twist',
-                                str(logical), str(bootable)], check=True)
-                disks = (bootable, second)
-            for index, disk in enumerate(disks):
-                args += ['-drive', f'file={disk},format=raw,if=floppy,index={index}']
-            process = subprocess.Popen(args, stdin=subprocess.PIPE,
-                                       stdout=subprocess.PIPE, stderr=log, bufsize=0)
-            def receive():
-                if not select.select([process.stdout], [], [], 10)[0]:
-                    raise RuntimeError('QEMU monitor timed out')
-                line = process.stdout.readline()
-                if not line:
-                    raise RuntimeError('QEMU exited before completing the boot check')
-                return json.loads(line)
+        disks = (search_fixtures(temporary, image, second)
+                 if image.name == 'ccpm86.img' else (image, second))
+        if image.name == 'ccpmtools.img':
+            # The released tools disk is data-only. Give the smoke-test
+            # copy a kernel and normal TOD startup before booting it.
+            logical = Path(temporary) / 'tools.logical.img'
+            bootable = Path(temporary) / 'tools.boot.img'
+            twist = MEDIA.parent / 'tools/pack_floppy_order.py'
+            window = MEDIA.parent / 'commands/window'
+            subprocess.run(['make', '-C', str(window), 'livetest.cmd'],
+                           check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(['python3', str(twist), 'untwist',
+                            str(image), str(logical)], check=True)
+            subprocess.run(['cpmrm', '-f', 'ccpm86-320', str(logical),
+                            '0:asm86.cmd', '0:genccpm.cmd'], cwd=MEDIA, check=True)
+            subprocess.run(['cpmcp', '-f', 'ccpm86-320', str(logical),
+                            str(MEDIA.parent / 'commands/date/date.cmd'),
+                            str(MEDIA.parent / 'kernel/sysgen/ccpm.sys'),
+                            str(MEDIA / 'startup.0'),
+                            str(window / 'livetest.cmd'), '0:'],
+                           cwd=MEDIA, check=True)
+            subprocess.run(['python3', str(twist), 'twist',
+                            str(logical), str(bootable)], check=True)
+            disks = (bootable, second)
+        # PCE takes its RTC from the host. Allow a UTC midnight during startup.
+        start_date = datetime.now(timezone.utc).strftime('%m/%d/%y')
+        with boot(*disks) as guest:
+            key, type_command, wait_for = guest.key, guest.type_command, guest.wait_for
+            text, data = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M) and 'Console=0' in t)
+            end_date = datetime.now(timezone.utc).strftime('%m/%d/%y')
+            assert start_date in text or end_date in text, text
+            assert 0x0e in data[3841:4000:2], 'status line is not bright yellow'
+            def shortcut(keys, console):
+                key(keys)
+                wait_for(lambda t: 'Console=' + str(console) + ' ' in t)
 
-            def command(name, arguments=None):
-                request = {'execute': name, 'arguments': arguments or {}}
-                process.stdin.write((json.dumps(request) + '\n').encode())
-                while True:
-                    reply = receive()
-                    if 'error' in reply:
-                        raise RuntimeError(reply['error'])
-                    if 'return' in reply:
-                        return reply['return']
+            for digit, console in ((4, 3), (2, 1), (3, 2), (1, 0)):
+                shortcut(f'+Ctrl +Alt {digit} -Alt -Ctrl', console)
+            for console in (1, 2, 3, 0):
+                shortcut('+Ctrl +Alt Tab -Alt -Ctrl', console)
+            shortcut('+Ctrl KP_1 -Ctrl', 1)
+            shortcut('+Ctrl KP_0 -Ctrl', 0)
+            print(f'{image.name}: direct, round-robin and keypad console switching passed')
+            if image.name == 'ccpm86.img':
+                check_recall(type_command, key, wait_for, shortcut)
+                check_editor(type_command, key, wait_for, shortcut)
+                check_shell(type_command, wait_for)
+                check_setdef(type_command, wait_for, shortcut)
+                check_subsearch(type_command, wait_for, shortcut)
+            type_command('dir\n')
+            wait_for(lambda t: 'CCPM' in t and 'SYS' in t and 'PIP' in t)
+            if image.name == 'ccpm86.img':
+                wait_for(lambda t: re.search(r'^A>\s*$', t, re.M))
+                for tail in ('sdir', 'sdir *.cmd', 'sdir [size]'):
+                    type_command(tail + '\n')
+                    text, _ = wait_for(lambda t: 'Files Found' in t
+                                       and re.search(r'^A>\s*$', t, re.M))
+                    assert 'Illegal command tail' not in text, text
+                    assert 'SDIR' in text, text
+                print(f'{image.name}: SDIR empty tail, wildcard and options passed')
+                type_command('cls\n')
+                text, _ = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M) and 'Copyright' not in t and 'PCTmp0' in t)
+                assert 'PCTmp0' in text, text
+                type_command('sysdisk\n')
+                wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
+                type_command('sysdisk b:\n')
+                wait_for(lambda t: 'System disk is B:' in t and re.search(r'^A>\s*$', t, re.M))
+                type_command('sysdisk a:\n')
+                wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
+                type_command('sysdisk nonsense\n')
+                wait_for(lambda t: 'Invalid drive code' in t and re.search(r'^A>\s*$', t, re.M))
+                for tail, expected in (('sysdisk c:', 'Specified device does not exist'),
+                                       ('sysdisk a: extra', 'Invalid drive code')):
+                    type_command('cls\n')
+                    wait_for(lambda t: re.search(r'^A>\s*$', t, re.M) and 'System disk is' not in t)
+                    type_command(tail + '\n')
+                    wait_for(lambda t: expected in t and re.search(r'^A>\s*$', t, re.M))
+                shortcut('+Ctrl +Alt 2 -Alt -Ctrl', 1)
+                type_command('cls\n')
+                type_command('sysdisk\n')
+                text, _ = wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
+                assert 'PCTmp1' in text, text
+                shortcut('+Ctrl +Alt 1 -Alt -Ctrl', 0)
+                print(f'{image.name}: TMP built-in CLS and SYSDISK query, set and invalid syntax passed')
 
-            def hmp(text):
-                return command('human-monitor-command', {'command-line': text})
-
-            def screen():
-                hmp(f'pmemsave 0xb8000 4000 "{memory}"')
-                data = memory.read_bytes()
-                text = '\n'.join(''.join(chr(c) if 32 <= c < 127 else ' '
-                                        for c in data[row * 160:row * 160 + 160:2])
-                                 for row in range(25))
-                return text, data
-
-            def wait_for(predicate, seconds=25):
-                end = time.monotonic() + seconds
-                while time.monotonic() < end:
-                    text, data = screen()
-                    if predicate(text):
-                        return text, data
-                    if 'Interrupt from' in text or 'Read Error' in text:
-                        raise RuntimeError(text)
-                    time.sleep(.25)
-                raise RuntimeError('Boot/command timed out:\n' + screen()[0])
-
-            def type_command(text):
-                for char in text:
-                    keys = {'\n': 'ret', ' ': 'spc', '.': 'dot', ':': 'shift-semicolon',
-                            ',': 'comma', '(': 'shift-9', ')': 'shift-0', '=': 'equal',
-                            '*': 'shift-8', ';': 'semicolon', '?': 'shift-slash', '\t': 'tab', '[': 'bracket_left', ']': 'bracket_right'}
-                    hmp('sendkey ' + keys.get(char, char) + ' 50')
-                    time.sleep(.08)
-
-            try:
-                receive()
-                command('qmp_capabilities')
-                text, data = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M)
-                                     and '10/19/26' in t and 'Console=0' in t)
-                assert 0x0e in data[3841:4000:2], 'status line is not bright yellow'
-                def shortcut(keys, console):
-                    reply = hmp('sendkey ' + keys + ' 50')
-                    assert not reply, reply
-                    time.sleep(.12)  # release modifiers before the next chord
-                    wait_for(lambda t: 'Console=' + str(console) + ' ' in t)
-
-                for digit, console in ((4, 3), (2, 1), (3, 2), (1, 0)):
-                    shortcut('ctrl-alt-' + str(digit), console)
-                for console in (1, 2, 3, 0):
-                    shortcut('ctrl-alt-tab', console)
-                shortcut('ctrl-kp_1', 1)
-                shortcut('ctrl-kp_0', 0)
-                print(f'{image.name}: direct, round-robin and keypad console switching passed')
-                if image.name == 'ccpm86.img':
-                    check_recall(type_command, hmp, wait_for, shortcut)
-                    check_editor(type_command, hmp, wait_for, shortcut)
-                    check_shell(type_command, hmp, wait_for)
-                    check_setdef(type_command, wait_for, shortcut)
-                    check_subsearch(type_command, wait_for, shortcut)
-                type_command('dir\n')
-                wait_for(lambda t: 'CCPM' in t and 'SYS' in t and 'PIP' in t)
-                if image.name == 'ccpm86.img':
+                for topic, expected in (('sysdisk examples', 'System disk is M:'),
+                                        ('wmenu', 'Ctrl-Alt-1..4')):
+                    type_command('help ' + topic + ' [nopage]\n')
+                    wait_for(lambda t: 'HELP>' in t and expected in t)
+                    type_command('\n')
                     wait_for(lambda t: re.search(r'^A>\s*$', t, re.M))
-                    for tail in ('sdir', 'sdir *.cmd', 'sdir [size]'):
-                        type_command(tail + '\n')
-                        text, _ = wait_for(lambda t: 'Files Found' in t
-                                           and re.search(r'^A>\s*$', t, re.M))
-                        assert 'Illegal command tail' not in text, text
-                        assert 'SDIR' in text, text
-                    print(f'{image.name}: SDIR empty tail, wildcard and options passed')
-                    type_command('cls\n')
-                    text, _ = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M) and 'Copyright' not in t and 'PCTmp0' in t)
-                    assert 'PCTmp0' in text, text
-                    type_command('sysdisk\n')
-                    wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
-                    type_command('sysdisk b:\n')
-                    wait_for(lambda t: 'System disk is B:' in t and re.search(r'^A>\s*$', t, re.M))
-                    type_command('sysdisk a:\n')
-                    wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
-                    type_command('sysdisk nonsense\n')
-                    wait_for(lambda t: 'Invalid drive code' in t and re.search(r'^A>\s*$', t, re.M))
-                    for tail, expected in (('sysdisk c:', 'Specified device does not exist'),
-                                           ('sysdisk a: extra', 'Invalid drive code')):
-                        type_command('cls\n')
-                        wait_for(lambda t: re.search(r'^A>\s*$', t, re.M) and 'System disk is' not in t)
-                        type_command(tail + '\n')
-                        wait_for(lambda t: expected in t and re.search(r'^A>\s*$', t, re.M))
-                    shortcut('ctrl-alt-2', 1)
-                    type_command('cls\n')
-                    type_command('sysdisk\n')
-                    text, _ = wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
-                    assert 'PCTmp1' in text, text
-                    shortcut('ctrl-alt-1', 0)
-                    print(f'{image.name}: TMP built-in CLS and SYSDISK query, set and invalid syntax passed')
+                print(f'{image.name}: restored HELP topics, including text beyond 64 KB, passed')
 
-                    for topic, expected in (('sysdisk examples', 'System disk is M:'),
-                                            ('wmenu', 'Ctrl-Alt-1..4')):
-                        type_command('help ' + topic + ' [nopage]\n')
-                        wait_for(lambda t: 'HELP>' in t and expected in t)
-                        type_command('\n')
-                        wait_for(lambda t: re.search(r'^A>\s*$', t, re.M))
-                    print(f'{image.name}: restored HELP topics, including text beyond 64 KB, passed')
+                type_command('b:dredix\n')
+                type_command('hello\nworld')
+                wait_for(lambda t: t.startswith('hello')
+                         and t.splitlines()[1].startswith('world'))
+                for name in ('Up', 'Home', 'Right', 'Delete', 'Backspace'):
+                    key(name)
+                type_command('e')
+                text, _ = wait_for(lambda t: t.startswith('ello'))
+                shortcut('+Ctrl +Alt Tab -Alt -Ctrl', 1)
+                shortcut('+Ctrl +Alt 1 -Alt -Ctrl', 0)
+                assert guest.display()[0].startswith('ello'), 'console switching changed editor text'
 
-                    type_command('b:dredix\n')
-                    type_command('hello\nworld')
-                    wait_for(lambda t: t.startswith('hello')
-                             and t.splitlines()[1].startswith('world'))
-                    for key in ('up', 'home', 'right', 'delete', 'backspace'):
-                        hmp('sendkey ' + key)
-                        time.sleep(.15)
-                    type_command('e')
-                    text, _ = wait_for(lambda t: t.startswith('ello'))
-                    shortcut('ctrl-alt-tab', 1)
-                    shortcut('ctrl-alt-1', 0)
-                    assert screen()[0].startswith('ello'), 'console switching changed editor text'
+                key('+Alt x -Alt')
+                text, _ = wait_for(lambda t: 'OK to lose changes' in t)
+                assert text.startswith('ello'), 'quit prompt corrupted editor text'
+                type_command('y\n')
+                text, data = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M))
+                assert 0x0e in data[3841:4000:2], 'editor changed status line color'
+                type_command('dir\n')
+                wait_for(lambda t: 'CCPM' in t and 'SYS' in t and 'SYSDISK' in t)
+                print(f'{image.name}: DREDIX editing, navigation, delete/backspace and exit passed')
 
-                    hmp('sendkey alt-x')
-                    text, _ = wait_for(lambda t: 'OK to lose changes' in t)
-                    assert text.startswith('ello'), 'quit prompt corrupted editor text'
-                    type_command('y\n')
-                    text, data = wait_for(lambda t: re.search(r'^A>\s*$', t, re.M))
-                    assert 0x0e in data[3841:4000:2], 'editor changed status line color'
-                    type_command('dir\n')
-                    wait_for(lambda t: 'CCPM' in t and 'SYS' in t and 'SYSDISK' in t)
-                    print(f'{image.name}: DREDIX editing, navigation, delete/backspace and exit passed')
-
-                if image.name in ('ccpmtools.img', 'ccpmmaint.img'):
-                    type_command('? \t\n')
-                    wait_for(lambda t: 'Common commands:' in t
-                             and '? topic opens HELP' in t
-                             and re.search(r'^A>\s*$', t, re.M))
-                    print(f'{image.name}: built-in quick help without HELP.CMD passed')
-                if image.name == 'ccpmtools.img':
-                    # This disk has no SYSDISK.CMD: exercise the TMP built-in.
-                    type_command('sysdisk\n')
-                    wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
-                    type_command('window view\n')
-                    wait_for(lambda t: 'FGColor' in t and 'BGColor' in t
-                             and re.search(r'^\s*0\s+0*1\s+0*1\s+24\s+80\s', t, re.M)
-                             and re.search(r'^\s*3\s+0*1\s+0*1\s+24\s+80\s', t, re.M)
-                             and re.search(r'^A>\s*$', t, re.M))
-                    type_command('window ch n=1 prow=9,pcol=2,nrows=24,ncols=65\n')
-                    wait_for(lambda t: re.search(r'^A>\s*$', t, re.M)
-                             and 'ncols=65' in t)
-                    type_command('window view\n')
-                    wait_for(lambda t: re.search(r'^\s*1\s+0*9\s+0*2\s+16\s+65\s', t, re.M)
-                             and re.search(r'^A>\s*$', t, re.M))
-                    type_command('window ch n=1 pr=1,pc=1,nr=24,nc=80\n')
-                    wait_for(lambda t: re.search(r'^A>\s*$', t, re.M)
-                             and 'nr=24,nc=80' in t)
-                    type_command('livetest\n')
-                    wait_for(lambda t: 'PASS: GLASS layout, colors and TOP' in t
-                             and re.search(r'^A>\s*$', t, re.M))
-                    type_command('wmenu\n')
-                    wait_for(lambda t: 'Window Manager installed.' in t
-                             and re.search(r'^A>\s*$', t, re.M))
-                    print(f'{image.name}: WINDOW VIEW, GLASS layout/TOP and WMENU installation passed')
-                print(f'{image.name}: PASS (two drives, A> prompt, RTC, yellow status, DIR)')
-            finally:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+            if image.name in ('ccpmtools.img', 'ccpmmaint.img'):
+                type_command('? \t\n')
+                wait_for(lambda t: 'Common commands:' in t
+                         and '? topic opens HELP' in t
+                         and re.search(r'^A>\s*$', t, re.M))
+                print(f'{image.name}: built-in quick help without HELP.CMD passed')
+            if image.name == 'ccpmtools.img':
+                # This disk has no SYSDISK.CMD: exercise the TMP built-in.
+                type_command('sysdisk\n')
+                wait_for(lambda t: 'System disk is A:' in t and re.search(r'^A>\s*$', t, re.M))
+                type_command('window view\n')
+                wait_for(lambda t: 'FGColor' in t and 'BGColor' in t
+                         and re.search(r'^\s*0\s+0*1\s+0*1\s+24\s+80\s', t, re.M)
+                         and re.search(r'^\s*3\s+0*1\s+0*1\s+24\s+80\s', t, re.M)
+                         and re.search(r'^A>\s*$', t, re.M))
+                type_command('window ch n=1 prow=9,pcol=2,nrows=24,ncols=65\n')
+                wait_for(lambda t: re.search(r'^A>\s*$', t, re.M)
+                         and 'ncols=65' in t)
+                type_command('window view\n')
+                wait_for(lambda t: re.search(r'^\s*1\s+0*9\s+0*2\s+16\s+65\s', t, re.M)
+                         and re.search(r'^A>\s*$', t, re.M))
+                type_command('window ch n=1 pr=1,pc=1,nr=24,nc=80\n')
+                wait_for(lambda t: re.search(r'^A>\s*$', t, re.M)
+                         and 'nr=24,nc=80' in t)
+                type_command('livetest\n')
+                wait_for(lambda t: 'PASS: GLASS layout, colors and TOP' in t
+                         and re.search(r'^A>\s*$', t, re.M))
+                type_command('wmenu\n')
+                wait_for(lambda t: 'Window Manager installed.' in t
+                         and re.search(r'^A>\s*$', t, re.M))
+                print(f'{image.name}: WINDOW VIEW, GLASS layout/TOP and WMENU installation passed')
+            print(f'{image.name}: PASS (two drives, A> prompt, RTC, yellow status, DIR)')
 
 
 def check_system_tables(path):

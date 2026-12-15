@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Boot INITDIR in QEMU on disposable images; never modify user disks.
+"""Boot INITDIR in PCE on disposable images; never modify user disks.
 
 Run after make all. Exercises drive prompts, cancellation, timestamp creation
 and removal, repeated use, file extents and bytes outside the directory.
 """
-import json
+import os
 from pathlib import Path
-import select
 import subprocess
 import tempfile
 import time
@@ -26,7 +25,7 @@ def twist(action, source, target):
 def check():
     with tempfile.TemporaryDirectory(prefix='initdir-boot-') as td:
         folder = Path(td)
-        logical, boot, target = (folder / name for name in ('logical.img', 'boot.img', 'target.img'))
+        logical, boot, target = (folder / name for name in ('logical.img', 'ccpm86.img', 'ccpmtools.img'))
         video = folder / 'video.bin'
         twist('untwist', MEDIA / 'ccpm86.img', logical)
         run('cpmrm', '-f', 'ccpm86-320', str(logical), '0:help.hlp')
@@ -47,6 +46,9 @@ def check():
             return sorted(data[i:i + 32] for i in range(4096, 6144, 32) if data[i] < 16)
 
         def disk(stamped=None):
+            # Synchronize with PCE before reading the guest's modified floppy.
+            send('m disk.commit 1')
+            screen()
             twist('untwist', target, logical)
             data = logical.read_bytes()
             assert data[:4096] == before[:4096] and data[6144:] == before[6144:], 'non-directory data changed'
@@ -58,34 +60,25 @@ def check():
             else:
                 assert all(data[i] != 33 for i in range(4096, 6144, 32)), 'stamp entries remain'
 
-        args = ['qemu-system-i386', '-machine', 'pc', '-accel', 'tcg', '-m', '16',
-                '-display', 'none', '-serial', 'none', '-monitor', 'none', '-qmp', 'stdio',
-                '-net', 'none', '-boot', 'a', '-no-fd-bootchk', '-no-reboot']
-        # Both images are temporary copies: writes must persist for validation.
-        for index, path in enumerate((boot, target)):
-            args += ['-drive', f'file={path},format=raw,if=floppy,index={index}']
-        process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, bufsize=0)
+        config = (MEDIA / 'ccpm86.cfg').read_text().replace('"rom"', f'"{MEDIA / "rom"}"')
+        (folder / 'test.cfg').write_text(config.replace('sdl:lowpass=5000', 'null'))
+        process = subprocess.Popen(
+            ['pce-ibmpc', '-c', 'test.cfg', '-t', 'null', '-g', 'vga'], cwd=folder,
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            text=True, env=dict(os.environ, SDL_AUDIODRIVER='dummy', SDL_VIDEODRIVER='dummy'))
 
-        def receive():
-            assert select.select([process.stdout], [], [], 10)[0], 'QMP timeout'
-            return json.loads(process.stdout.readline())
-
-        def command(name, arguments=None):
-            process.stdin.write((json.dumps({'execute': name, 'arguments': arguments or {}}) + '\n').encode())
-            while True:
-                reply = receive()
-                if 'error' in reply:
-                    raise RuntimeError(reply['error'])
-                if 'return' in reply:
-                    return reply['return']
-
-        def hmp(text):
-            return command('human-monitor-command', {'command-line': text})
+        def send(command):
+            process.stdin.write(command + '\n')
+            process.stdin.flush()
 
         def screen():
-            result = hmp(f'pmemsave 0xb8000 4000 "{video}"')
-            assert not result, result
+            video.unlink(missing_ok=True)
+            send(f'c 300000\nsave "{video.name}" bin b800:0 fa0')
+            deadline = time.monotonic() + 10
+            while not video.exists() or video.stat().st_size != 4000:
+                if process.poll() is not None or time.monotonic() >= deadline:
+                    raise RuntimeError('PCE failed to capture the guest screen')
+                time.sleep(.01)
             data = video.read_bytes()
             return '\n'.join(''.join(chr(c) if 32 <= c < 127 else ' '
                                      for c in data[row * 160:row * 160 + 160:2])
@@ -98,7 +91,6 @@ def check():
                 if predicate(text):
                     return text
                 assert 'Interrupt from' not in text and 'Disk Error' not in text, text
-                time.sleep(.2)
             raise AssertionError(screen())
 
         def prompt(text):
@@ -106,10 +98,9 @@ def check():
             return bool(lines) and lines[-1] == 'A>'
 
         def type_command(text):
-            keys = {'\n': 'ret', ':': 'shift-semicolon', ' ': 'spc'}
+            keys = {'\n': 'Return', ':': '+Shift Semicolon -Shift', ' ': 'Space'}
             for char in text:
-                hmp('sendkey ' + keys.get(char, char) + ' 50')
-                time.sleep(.12)
+                send('key ' + keys.get(char, char) + '\nc 28000')
 
         def invoke():
             type_command('initdir b:\n')
@@ -117,8 +108,6 @@ def check():
             type_command('y\n')
 
         try:
-            receive()
-            command('qmp_capabilities')
             wait(prompt)
             type_command('initdir\n')
             text = wait(lambda t: 'Enter Drive:' in t)
@@ -144,7 +133,7 @@ def check():
             disk(True)
             print('PASS: enable again; repeated access and cleanup')
         finally:
-            process.terminate()
+            process.kill()
             process.wait(timeout=5)
 
 

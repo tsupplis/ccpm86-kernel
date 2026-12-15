@@ -152,7 +152,7 @@ remain outside this check.
   application's memory model impose additional limits.
 
 `make check` verifies reconstructed binaries, boot-track identity, disk geometry
-and image contents. `make check-qemu` covers booting, console switching, editing
+and image contents. `make check-pce` covers booting, console switching, editing
 and recall, SETDEF/search/SUB execution, command diagnostics, HELP, SDIR, SYSDISK,
 DREDIX and window utilities. Separate PCE checks with IBM EGA/VGA ROMs cover
 palettes, native EGA drawing and repeated graphics/text transitions.
@@ -250,7 +250,7 @@ before completion, not a failure observed before the repairs.
   while rejecting pointers between slots.
 
 Two source-review passes completed. Validation passed 176 focused assertions and
-13 live QEMU checks, including MEM 32, CALL 5, persisted truncation to 256/129/0
+13 live emulator checks, including MEM 32, CALL 5, persisted truncation to 256/129/0
 bytes, segment-boundary transfers, and CMD/COM/EXE execution. Native TMP and XIOS
 implementations are unchanged by this repair pass.
 
@@ -262,7 +262,7 @@ page. Existing length and allocation arithmetic already handles both forms.
 The earlier small executable probes did not cover the supplied base binaries.
 
 Rebuilt RSP and kernel. The supplied DIR.EXE lists a file and returns to the
-prompt in QEMU; the existing COM and EXE probes also pass. The repository's
+prompt in the emulator; the existing COM and EXE probes also pass. The repository's
 MSMASM.EXE assembles HELLO with zero warnings and zero severe errors. The user subsequently confirmed MSMASM is working on their setup.
 Boundary checks also pass: final-page count 0 loads; 513 is rejected.
 
@@ -289,7 +289,7 @@ as application compatibility.
   rendered columns while keeping the complete 320 KB system disk within capacity.
   Include
   dependencies rebuild DIR.RSP, DIR.CMD and TYPE.CMD when paging sources change.
-  `make check-paging` runs disposable QEMU fixtures for all four variants.
+  `make check-paging` runs disposable PCE fixtures for all four variants.
 
 ## TYPE: bracketed page length
 

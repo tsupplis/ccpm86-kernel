@@ -3,7 +3,7 @@
 ## Build and checks
 
 Build: [cpm86-crossdev](https://github.com/tsupplis/cpm86-crossdev), make,
-cpmtools, Python 3, Git, tar, zip. Emulators: PCE (interactive), QEMU (checks).
+cpmtools, Python 3, Git, tar, zip. PCE runs interactive sessions and live tests.
 The boot build requires native `h862bin` from `cpm86-cmdtools` on PATH.
 
 | Command | Result |
@@ -14,7 +14,8 @@ The boot build requires native `h862bin` from `cpm86-cmdtools` on PATH.
 | `make check-graphics` | Assembled graphics guards and adapter gates; PCE VGA/EGA/CGA, EGA monochrome and Hercules checks: pixels, palettes, graphics text/TTY and restoration |
 | `make check-hercules` | Native and DOS Hercules graphics, text/cursor/scrolling, exit restoration and plain-MDA rejection |
 | `make check-text40` | Booted 40-column text tests on CGA/EGA/VGA: cursor, wrapping, scrolling and restoration |
-| `make check-qemu` | Boot, RTC, status, switching, HELP, SDIR, SYSDISK, SETDEF, DREDIX, windows |
+| `make check-pce` | Boot, RTC, status, switching, HELP, SDIR, SYSDISK, SETDEF, DREDIX, windows |
+| `make check-rsp` | Native TMP and PCTMP input, explicit command names, USER and DOS loader boundaries on disposable PCE disks (NASM fixtures) |
 | `make check-paging` | TYPE, SDIR, DIR.RSP and DIR.CMD paging, resume, Ctrl-C and default-off |
 | `make test` | Launch PCE |
 | `make dist` | `y2k-dist.zip`, `disks.zip` and the ten disk images at the repository root |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise a supplied CMD on disposable 320 KiB CCP/M images."""
 import argparse
-from guest import Pce, Qemu
+from guest import Pce
 from records import protected_files
 from pathlib import Path
 import subprocess
@@ -11,6 +11,7 @@ import time
 ROOT = Path(__file__).resolve().parents[3]
 MEDIA = ROOT / 'media'
 CDOS_CONFIG = MEDIA / 'cdos86.cfg'
+CONFIG = CDOS_CONFIG if CDOS_CONFIG.is_file() else MEDIA / 'ccpm86.cfg'
 BOOT = MEDIA / ('cdos86.img' if CDOS_CONFIG.is_file() else 'ccpm86.img')
 TARGET = MEDIA / ('cdostools.img' if CDOS_CONFIG.is_file() else 'ccpmtools.img')
 
@@ -96,7 +97,7 @@ def check(boot_image, target_image, binary, case, result_dir):
             else:
                 assert all(data[i] != 33 for i in range(4096, 6144, 32)), 'stamp entries remain'
 
-        guest = Pce(CDOS_CONFIG, boot, target, case, video) if CDOS_CONFIG.is_file() else Qemu(boot, target, case, video)
+        guest = Pce(CONFIG, boot, target, case, video)
         type_command = guest.type_command
 
         def screen():
@@ -112,7 +113,6 @@ def check(boot_image, target_image, binary, case, result_dir):
                 if predicate(text):
                     return text
                 assert 'Interrupt from' not in text and 'Disk Error' not in text, text
-                time.sleep(.2)
             raise AssertionError(screen())
 
         def prompt(text):

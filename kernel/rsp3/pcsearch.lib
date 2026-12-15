@@ -274,10 +274,15 @@ search_found:
 	je	search_dos_unqualified
 	mov	byte ptr .02d5h,0ffh
 search_dos_unqualified:
-	mov	byte ptr .0217h,0
+; Function 35 must use the file owner's area. OPEN sets F8' on an
+; implicit SYS lookup, even when no explicit user-zero retry was needed.
+	mov	byte ptr .original_search_user_zero,0
+	test	byte ptr .program_fcb+8,80h
+	jnz	search_dos_user_zero
 	cmp	cs:byte ptr sp_retry[bp],0
 	je	search_dos_ready
-	mov	byte ptr .0217h,0ffh			; original loader's user-zero source flag
+search_dos_user_zero:
+	mov	byte ptr .original_search_user_zero,0ffh
 search_dos_ready:
 	call	search_restore
 	jmp	original_dispatch_type			; retain open FCB for the recovered loader

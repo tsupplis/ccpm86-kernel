@@ -6,11 +6,20 @@ cpu 8086
 %endif
 %ifdef COM
 org 100h
+%ifdef TARGET_BYTES
+ cmp byte [100h+TARGET_BYTES-1],0a5h
+ jne missing
+%endif
  mov dx,message
  mov ah,9
  int 21h
+missing:
  int 20h
 message db 'COM H', '0'+CASEID/10, '0'+CASEID % 10, ' PASS',13,10,'$'
+%ifdef TARGET_BYTES
+ times TARGET_BYTES-1-($-$$) db 066h
+ db 0a5h
+%endif
 %else
 org 0
 ; One MZ relocation rebases this word to the actual image segment.

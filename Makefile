@@ -4,7 +4,7 @@ DISKSZIP=disks.zip
 DIST_DISKS=ccpm86.img ccpmnative.img ccpmtools.img ccpmext.img ccpmdev.img ccpmmaint.img ccpmdos.img ccpm86-1440.img ccpmnative-1440.img ccpmdev-1440.img
 SOURCEDIST=$(DISTDIR)/ccpm86-source.tar.gz
 
-.PHONY: all commands kernel media check check-qemu check-paging test dist source-dist clean
+.PHONY: all commands kernel media check check-pce check-paging test dist source-dist clean
 all: media
 
 commands:
@@ -34,8 +34,12 @@ check-paging: all
 	$(MAKE) -C media ccpm86base.img
 	python3 tools/test_paging.py
 
-check-qemu: all
-	$(MAKE) -C media check-qemu
+check-pce: all
+	$(MAKE) -C media check-pce
+
+.PHONY: check-rsp
+check-rsp: all
+	python3 -B tools/test_rsp.py
 
 test: all
 	$(MAKE) -C media test
@@ -53,7 +57,7 @@ source-dist:
 	COPYFILE_DISABLE=1 tar -czf $(SOURCEDIST) -T $(DISTDIR)/source-files.txt
 
 # Build first, then evaluate archive dependencies after the recursive builds.
-# Validation is explicit through check/check-qemu, not part of packaging.
+# Validation is explicit through check/check-pce, not part of packaging.
 dist: all
 	$(MAKE) $(DISKSZIP) $(Y2KDISTZIP)
 

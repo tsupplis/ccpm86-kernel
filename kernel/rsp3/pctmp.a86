@@ -558,7 +558,12 @@ original_user_dispatch:
 	inc	di
 	call	parse_command_filename
 	cmp	cx,00h
-	jnz	user_show
+	jnz	user_invalid
+	; Only one argument, with at most two digits.
+	or	bx,bx
+	jnz	user_invalid
+	cmp	byte ptr .program_fcb+3,' '
+	jne	user_invalid
 	mov	si,program_fcb
 	inc	si
 	mov	dx,[si]
@@ -2319,31 +2324,49 @@ com_memory_valid:
 	mov	word ptr .child_segments_offset_6,0100h
 	mov	di,program_fcb
 	mov	byte ptr 020h[di],00h
-	mov	dl,080h
-	call	set_multi_record_count
-	mov	di,04000h
 
-; Read COM sequentially in 128-record (16 KiB) chunks. Check each complete
-; chunk against the PSP call-area limit; accept native EOF result 1.
+; Read at most 128 whole records per call, within the PSP call-area limit.
+; DI is the transfer size in bytes, or zero for the final EOF probe.
 com_next_chunk:
-	mov	ax,.child_segments_offset_6
-	add	ax,di
+	mov	di,es:.06h
+	sub	di,.child_segments_offset_6
 	jc	com_chunk_too_large
-	cmp	ax,es:.06h
-	jna	com_read_chunk
-com_chunk_too_large:
-	mov	cx,03h
-	jmp	loader_failure
-com_read_chunk:
+	cmp	di,04000h
+	jbe	com_limit_chunk
+	mov	di,04000h
+com_limit_chunk:
+	and	di,0ff80h
+	jz	com_probe_eof
+	mov	dx,di
+	mov	cl,7
+	shr	dx,cl
+	call	set_multi_record_count
 	mov	dx,.child_segments_offset_6
 	mov	cl,01ah
 	call	loader_bdos_call
 	add	.child_segments_offset_6,di
+	jmps	com_read_chunk
+com_probe_eof:
+; A full last batch returns success. Read one more record into the
+; per-console header buffer to distinguish an exact fit from overflow.
+	mov	dl,1
+	call	set_multi_record_count
+	push	ds
+	pop	es
+	mov	dx,exe_header
+	call	set_loader_dma
+com_read_chunk:
 	mov	dx,program_fcb
 	mov	cl,014h
 	call	loader_bdos_call
 	or	al,al
-	jz	com_next_chunk
+	jnz	com_read_done
+	or	di,di
+	jnz	com_next_chunk
+com_chunk_too_large:
+	mov	cx,03h
+	jmp	loader_failure
+com_read_done:
 	push	ax
 	mov	dl,01h
 	call	set_multi_record_count
