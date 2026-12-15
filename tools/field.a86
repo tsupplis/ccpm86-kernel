@@ -1,0 +1,42 @@
+; Function 10 must return when the fourth character fills the field.
+; The next key must go to Function 1 without a Return in between.
+        cseg
+        org     0
+        mov     dx,offset ready
+        mov     cl,9
+        int     0e0h
+        mov     dx,offset field
+        mov     cl,10
+        int     0e0h
+        mov     dx,offset failed
+        cmp     byte ptr field+1,4
+        jne     report
+        cmp     word ptr field+2,6261h
+        jne     report
+        cmp     word ptr field+4,6463h
+        jne     report
+        cmp     byte ptr field+6,0a5h
+        jne     report
+        mov     dx,offset filled
+        mov     cl,9
+        int     0e0h
+        mov     cl,1
+        int     0e0h
+        mov     dx,offset failed
+        cmp     al,'x'
+        jne     report
+        mov     dx,offset passed
+report: mov     cl,9
+        int     0e0h
+        xor     dx,dx
+        xor     cx,cx
+        int     0e0h
+
+        dseg
+        org     100h
+field   db      4,0,0,0,0,0,0a5h
+ready   db      'FIELD READY',13,10,'$'
+filled  db      13,10,'FIELD ABCD',13,10,'$'
+passed  db      13,10,'NEXT X',13,10,'$'
+failed  db      13,10,'FIELD FAILED',13,10,'$'
+        end

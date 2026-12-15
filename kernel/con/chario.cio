@@ -382,11 +382,13 @@ ed_put:
     inc bx
     inc ed_pos[bp]
     cmp bx,ed_pos[bp] ! je ed_append
-    jmp ed_changed
+    call ed_redraw
+    jmps ed_check_full
 ed_append:
     ; Appending is the common case: no whole-line repaint is needed.
     call ed_echo
     mov ax,ed_col[bp] ! mov ed_end[bp],ax
+ed_check_full: ; Both insertion and append can fill the caller's field.
     mov di,ed_buf[bp]
     push ds ! mov ds,u_wrkseg
     cmp bl,[di]
