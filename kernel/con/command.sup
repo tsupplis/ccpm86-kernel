@@ -429,7 +429,8 @@ ncmdchar:
 nlow:
 
 
-	    inc di ! inc cl ! jmps ncmdchar
+	    ; A full 127-byte tail has no room for a NUL in the base page.
+	    inc di ! inc cl ! cmp cl,127 ! jb ncmdchar
 endtail:
 	mov bpg_dma,cl ! pop ds
 
@@ -639,10 +640,11 @@ shtal:
 		;of command buffer
 
 	    push ax ! sub ax,offset cli_cmdtail
-	    mov cx,128 ! sub cx,ax
+	    ; Include the terminator after a full 128-character CLI line.
+	    mov cx,clicblen-clicb_cmd ! sub cx,ax
 	    pop si ! mov di,offset cli_cmdtail
 	    push es ! push ds ! pop es
-	    rep movsb ! pop es           ; include NUL even for an odd remainder
+	    rep movsb ! pop es
 	    ret
 ntail:
 	mov cli_cmdtail,0

@@ -1,0 +1,81 @@
+; Native CMD probe for the SUP command tail and MEM status codes.
+; Run as T.CMD from B:. A bare T tests memory, T with arguments tests SUP.
+        cseg
+        org     0
+        cmp     byte ptr .080h,0
+        je      memory
+        mov     dx,offset tail_bad
+        cmp     byte ptr .080h,127
+        jne     report_tail
+        cmp     byte ptr .081h,' '
+        jne     report_tail
+        cmp     byte ptr .0ffh,'Z'
+        jne     report_tail
+        cmp     guard,'q'               ; first byte beyond the base page
+        jne     report_tail
+        mov     dx,offset tail_ok
+report_tail:
+        jmp     report
+
+memory:
+        mov     cl,156                  ; ES:BX points to this process
+        int     0e0h
+        mov     ax,es:01eh[bx]         ; parent shell is still active
+        or      ax,ax
+        jz      failed
+        mov     request+6,ax
+        mov     release+2,ax
+        mov     dx,offset release
+        mov     cl,130                  ; free is the control for active PD
+        call    rejected
+        mov     dx,offset request
+        mov     cl,128
+        call    rejected
+        mov     dx,offset request
+        mov     cl,129
+        call    rejected
+
+        ; The same request for the caller must still succeed and be releasable.
+        mov     request+6,0
+        mov     dx,offset request
+        mov     cl,129
+        int     0e0h
+        or      bx,cx
+        jnz     failed
+        mov     ax,request
+        mov     release,ax
+        mov     release+2,0
+        mov     dx,offset release
+        mov     cl,130
+        int     0e0h
+        or      bx,cx
+        jnz     failed
+        mov     dx,offset mem_ok
+        jmps    report
+
+rejected:
+        int     0e0h
+        cmp     bx,0ffffh
+        jne     failed
+        cmp     cx,34                   ; e_active_pd
+        jne     failed
+        ret
+failed:
+        mov     dx,offset mem_bad
+report:
+        mov     cl,9
+        int     0e0h
+        xor     dx,dx
+        xor     cx,cx
+        int     0e0h
+
+        dseg
+        org     100h
+guard   db      'q',0
+request dw      0,1,1,0,0
+release dw      0,0
+tail_ok db      'CMD TAIL PASS',13,10,'$'
+tail_bad db     'CMD TAIL FAIL',13,10,'$'
+mem_ok  db      'MEM PASS',13,10,'$'
+mem_bad db      'MEM FAIL',13,10,'$'
+        end

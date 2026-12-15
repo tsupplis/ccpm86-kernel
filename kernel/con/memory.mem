@@ -94,12 +94,12 @@ mall_pdnxt: mov si,p_thread[si]
 	    cmp si,0 ! je mall_pdver
 		cmp si,ax ! jne mall_pdnxt
 		    cmp si,rlr ! je mall_pdver
-			mov cx,e_active_pd
 			push bx				; save MD addr
 			mov bx,offset thrd_spb
 			mov cx,f_unsync
 			call osif
 			pop bx				; restore MD addr
+			mov cx,e_active_pd		; UNSYNC returns its own status in CX
 			jmp mall_err
 mall_pdver:
 	    push ax ! push bx

@@ -15,6 +15,7 @@ The boot build requires native `h862bin` from `cpm86-cmdtools` on PATH.
 | `make check-hercules` | Native and DOS Hercules graphics, text/cursor/scrolling, exit restoration and plain-MDA rejection |
 | `make check-text40` | Booted 40-column text tests on CGA/EGA/VGA: cursor, wrapping, scrolling and restoration |
 | `make check-pce` | Boot, RTC, status, switching, HELP, SDIR, SYSDISK, SETDEF, DREDIX, windows |
+| `make check-con` | SUP command tails and MEM allocation status on both PCE boot images |
 | `make check-rsp` | Native TMP and PCTMP input, explicit command names, USER and DOS loader boundaries on disposable PCE disks (NASM fixtures) |
 | `make check-paging` | TYPE, SDIR, DIR.RSP and DIR.CMD paging, resume, Ctrl-C and default-off |
 | `make test` | Launch PCE |

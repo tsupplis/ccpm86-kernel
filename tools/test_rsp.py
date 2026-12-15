@@ -61,8 +61,8 @@ def exercise(monitor, pcmode):
     def command(line, expected, prompt='A>'):
         nonlocal current
         # Match the complete echo and check only the response before the new prompt.
-        echo = current + line
-        monitor.command(line)
+        echo = (current + line).expandtabs(8).rstrip()
+        monitor.type_command(line + '\n')
         text = monitor.wait(echo, prompt=prompt)
         output = rows(text)
         assert output[-1] == prompt, text
@@ -86,9 +86,11 @@ def exercise(monitor, pcmode):
     command('a:', '')
     print('PASS explicit CMD and bare built-ins', flush=True)
 
+    command('user   07', 'User Number = 7', '7A>')
+    command('user\t6 \t', 'User Number = 6', '6A>')
     for n in (9, 10, 15):
         command(f'user {n}', f'User Number = {n}', f'{n}A>')
-    for bad in ('16', '100', '10x', '1 0'):
+    for bad in ('16', '100', '10x', '1 0', '1.5', 'a:7', '7.', '4;abc'):
         command('user ' + bad, 'Invalid User Number', '15A>')
     command('user', 'User Number = 15', '15A>')
     command('user 0', 'User Number = 0')

@@ -37,7 +37,10 @@ check-paging: all
 check-pce: all
 	$(MAKE) -C media check-pce
 
-.PHONY: check-rsp
+.PHONY: check-con check-rsp
+check-con: all
+	python3 -B tools/test_con.py
+
 check-rsp: all
 	python3 -B tools/test_rsp.py
 
