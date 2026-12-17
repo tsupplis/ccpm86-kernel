@@ -380,6 +380,7 @@ end
                             'INNER': 'ECHO INNER $1',
                             'NEST': 'ECHO NEST START\r\nINNER ARG\r\nECHO NEST END',
                             'INCLUDE': '$INCLUDE B:INNER ARG\r\nECHO INCLUDE END',
+                            'PIPIN': 'B:COPY.TXT=B:NEST.SUB[F]\r\nCON:=B:COPY.TXT\r\n',
                             'BADCMD': 'ECHO WRONG BAD CMD FALLBACK',
                             'SUBMIT': 'ECHO WRONG INTERPRETER RECURSION'})
         if letter == 'B':
@@ -595,6 +596,13 @@ def check(image, second):
                 check_shell(type_command, wait_for)
                 check_setdef(type_command, wait_for, shortcut)
                 check_subsearch(type_command, wait_for, shortcut)
+                # PIP polls for a keyboard interrupt on each line of the
+                # first copy. The second command must still reach PIP intact.
+                type_command('cls\n')
+                wait_for(lambda t: 'NEST END' not in t and re.search(r'^A>\s*$', t, re.M))
+                type_command('b:get [b:pipin.sub] a:pip.cmd\n')
+                wait_for(lambda t: 'ECHO NEST END' in t and re.search(r'^A>\s*$', t, re.M))
+                print('GET: both PIP commands completed', flush=True)
             type_command('dir\n')
             wait_for(lambda t: 'CCPM' in t and 'SYS' in t and 'PIP' in t)
             if image.name == 'ccpm86.img':

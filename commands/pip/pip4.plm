@@ -716,8 +716,8 @@ FORMERR: PROCEDURE;
     END FORMERR;
 
 CONBRK: PROCEDURE;
-    /* CHECK CONSOLE CHARACTER READY */
-    if mon2(11,0) <> 0 then
+    /* Poll the direct console. Function 11 can report queued GET input. */
+    if mon2(6,0feh) <> 0 then
         if mon2(6,0fdh) = cntrlc then
            call error(5);
     END CONBRK;

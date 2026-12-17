@@ -17,11 +17,13 @@ all: $(TOOLS)
 
 # BBB and MMM for gencmd's data[bBBB,mMMM,xfff], derived from pip4.mp2:
 #   BBB = start of dats segment / 16 (e.g. 1000)
-#   MMM = (start of memory segment - start of dats segment) / 16
+#   MMM = static paragraphs + two buffers of two 128-byte records each.
+# MAXB is the last byte, so MAXB - .MEMORY needs one extra paragraph.
+PIP4_WORK = 21
 PARA = sub(/H$$/,"",s); sub(/.$$/,"",s); sub(/^0+/,"",s); print tolower(s); exit
 PIP4_BASE = $(shell awk '/DATS +DATA/{s=$$1; $(PARA)}' pip4.mp2)
 PIP4_MEM  = $(shell awk '/MEMORY +MEMORY/{s=$$1; $(PARA)}' pip4.mp2)
-PIP4_MIN  = $(shell printf '%x' $$((0x$(PIP4_MEM)-0x$(PIP4_BASE))))
+PIP4_MIN  = $(shell printf '%x' $$((0x$(PIP4_MEM)-0x$(PIP4_BASE)+0x$(PIP4_WORK))))
 
 pip4.cmd: pip4.h86 Makefile
 	@test -n "$(PIP4_BASE)" -a -n "$(PIP4_MEM)" || \

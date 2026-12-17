@@ -11,8 +11,13 @@ GENCMD=cpm86_gencmd
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
+# The trailing RB stack has no H86 payload. Reserve DATA through STACKTOP.
+STACK_TOP = $(shell awk -F '[[:space:]]+' '{for (i=2; i<=NF; i++) if ($$i=="STACKTOP") {print $$(i-1); exit}}' setdef.sym)
+DATA_MIN = $(shell printf '%x' $$(((0x$(STACK_TOP)+15)/16)))
+
 setdef.cmd: setdef.h86 Makefile
-	$(GENCMD) $<
+	@test -n "$(STACK_TOP)" || { echo "setdef: missing STACKTOP in setdef.sym"; exit 1; }
+	$(GENCMD) $< 'data[m$(DATA_MIN)]'
 	$(CMDINFO) $@
 
 setdef.h86: setdef.a86 Makefile

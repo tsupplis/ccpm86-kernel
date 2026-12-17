@@ -426,6 +426,10 @@ chk_rawcon:
     jne     chk_prtstr
     cmp     dl, 0ffh
     je      chk_rawcon_in
+    ; Keep direct status (FEh) and blocking input (FDh) on the keyboard.
+    ; PIP polls these while copying, between redirected command lines.
+    cmp     dl, 0fdh
+    jae     pass_kernel
     ; Raw output
     cmp     cs:redir_out_active, 0
     je      pass_kernel

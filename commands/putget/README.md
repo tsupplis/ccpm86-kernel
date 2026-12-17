@@ -39,6 +39,10 @@ Trapped calls, only when the running process's console is ours:
 | 2 Console Output, 6 Direct I/O (output), 9 Print String | output |
 | 1 Console Input, 6 Direct I/O (`DL`=FFh), 10 Read Buffer, 11 Console Status | input |
 
+BDOS 6 direct status (`DL`=FEh) and blocking input (`DL`=FDh) stay on the
+keyboard. This lets PIP check for an interrupt during a copy without
+consuming the next command in a GET or RDR script.
+
 Details:
 
 * Output is written with random writes (BDOS 34) and a record counter. Screen echo calls BDOS 2 with `in_interceptor` set, so the hook does not capture its own echo.

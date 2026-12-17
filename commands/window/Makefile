@@ -1,6 +1,9 @@
 # WINDOW — Aztec C, small-model CP/M-86 command.
 CC=aztec43_acc
 CFLAGS=-target=cpm86 -Ospeed -squeeze -I.
+# Heap-free commands need a 2 KiB stack. LN raises the 80h-paragraph
+# maximum to the linked DATA minimum, including static storage.
+LDFLAGS=-Wl,-S800 -Wl,-X80
 HOSTCC=cc
 TOOLS=window.cmd wmenu.cmd
 OBJECTS=start.o win.o format.o xios.o
@@ -11,7 +14,7 @@ define aztec
 @echo "$(CC) $(1)"
 @output=$$($(CC) $(1) 2>&1); status=$$?; \
  printf '%s\n' "$$output" | awk '{print} tolower($$0) ~ /(^|[ :])warning([ :]|$$)/ {warn=1} END {exit warn}'; \
- test $$? -eq 0 && test $$status -eq 0$(if $(2), && printf '%s\n' "$$output" | $(2))
+ test $$? -eq 0 && test $$status -eq 0
 endef
 
 .PHONY: all check clean
@@ -22,8 +25,8 @@ window.cmd: window.o command.o $(OBJECTS)
 wmenu.cmd: wmenu.o $(OBJECTS)
 livetest.cmd: livetest.o command.o $(OBJECTS)
 
-$(TOOLS) livetest.cmd: cmdsize.py
-	$(call aztec,-target=cpm86 -o $@ $(filter %.o,$^),python3 cmdsize.py $@)
+$(TOOLS) livetest.cmd: Makefile
+	$(call aztec,-target=cpm86 $(LDFLAGS) -o $@ $(filter %.o,$^))
 
 %.o: %.c Makefile $(wildcard *.h)
 	$(call aztec,$(CFLAGS) -c -o $@ $<)

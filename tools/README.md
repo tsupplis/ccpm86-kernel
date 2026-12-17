@@ -14,4 +14,3 @@ Host scripts used by `make dist`, including imported packaging helpers. Paths ar
 - [`commands/hdmaint/bootcheck.py`](../commands/hdmaint/bootcheck.py)
 - [`commands/helphlp/build_help_tabs.py`](../commands/helphlp/build_help_tabs.py)
 - [`commands/helphlp/test/test_help_style.py`](../commands/helphlp/test/test_help_style.py)
-- [`commands/window/trim.py`](../commands/window/trim.py)

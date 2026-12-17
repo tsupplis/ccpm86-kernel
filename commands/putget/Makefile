@@ -11,11 +11,17 @@ TOOLS=put.cmd get.cmd rdr.cmd
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
+# The trailing command buffer and both stacks have no H86 payload.
+# Each command's messages place STACKTOP at a different DATA offset.
+STACK_TOP = $(shell awk -F '[[:space:]]+' '{for (i=2; i<=NF; i++) if ($$i=="STACKTOP") {print $$(i-1); exit}}' $*.sym)
+DATA_MIN = $(shell printf '%x' $$(((0x$(STACK_TOP)+15)/16)))
+
 %.cmd: %.h86 Makefile
-	$(GENCMD) $<
+	@test -n "$(STACK_TOP)" || { echo "$*: missing STACKTOP in $*.sym"; exit 1; }
+	$(GENCMD) $< 'data[m$(DATA_MIN)]'
 	$(CMDINFO) $@
 
-%.h86: %.a86 putget.def putget.lib Makefile
+%.h86: %.a86 putget.def putget.lib putget.dat Makefile
 	$(ASM86) $<
 
 clean:

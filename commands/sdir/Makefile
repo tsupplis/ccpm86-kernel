@@ -16,13 +16,16 @@ TOOLS=sdir.cmd
 
 all: $(TOOLS)
 
-# BBB and MMM for gencmd's data[bBBB,mMMM,xfff], derived from sdir.mp2:
+# BBB and MMM for gencmd's data[bBBB,mMMM,x800], derived from sdir.mp2:
 #   BBB = start of dats segment / 16 (e.g. 1000)
-#   MMM = (start of memory segment - start of dats segment) / 16
+#   MMM = static paragraphs + space to sort 512 entries (see sdir.plm).
+# 256-byte hash table + 512 * (25-byte FILEINFO + 2-byte sort index).
+# MAXB is the last byte, so reserve one more paragraph.
+SDIR_WORK = 371
 PARA = sub(/H$$/,"",s); sub(/.$$/,"",s); sub(/^0+/,"",s); print tolower(s); exit
 GENCMD_BASE = $(shell awk '/DATS +DATA/{s=$$1; $(PARA)}' sdir.mp2)
 GENCMD_MEM  = $(shell awk '/MEMORY +MEMORY/{s=$$1; $(PARA)}' sdir.mp2)
-GENCMD_MIN  = $(shell printf '%x' $$((0x$(GENCMD_MEM)-0x$(GENCMD_BASE))))
+GENCMD_MIN  = $(shell printf '%x' $$((0x$(GENCMD_MEM)-0x$(GENCMD_BASE)+0x$(SDIR_WORK))))
 
 sdir.cmd: sdir.h86 Makefile
 	@test -n "$(GENCMD_BASE)" -a -n "$(GENCMD_MEM)" || \
