@@ -13,7 +13,7 @@ edition can also run supported DOS programs at the same time.
 
 `RUNZ80` provides **ultra fast** Z80 emulation for CP/M 2.2 programs.
 On an 8086 or 8088, or whenever a program uses Z80 instructions, run
-`RUNZ80 NAME.COM` to give it a 62 KiB TPA and native OS services.
+`RUNZ80 NAME.COM` to give it a 63,616-byte TPA and native OS services.
 Software emulation is slower than V20 hardware execution. RUNZ80 ships on
 the 320 KiB tools disk and the 1.44 MB native system and development disks.
 
