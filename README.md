@@ -1,9 +1,9 @@
 # Concurrent CP/M-86 and Concurrent CP/M-816 3.1 Kernels and Tools
 
-**Disk Images are now available as part of the project releases, ready to use !**
-**Full Source Build**
-
 ## Synopsis
+
+Releases include ready-to-boot disk images. The distribution builds from source. 
+Deep code reviews and bug fixing has been performed.
 
 This project rebuilds Digital Research’s Concurrent CP/M-86 3.1 for the IBM PC
 and XT. **On a NEC V20 or V30, it boots as Concurrent CP/M-816 and provides a
