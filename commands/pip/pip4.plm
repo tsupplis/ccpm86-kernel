@@ -578,7 +578,7 @@ MOVE: PROCEDURE(S,D,N);
     declare er19(*) byte data ('MAKE FILE$');
     declare er20(*) byte data ('OPEN FILE$');
     declare er21(*) byte data ('PRINTER BUSY$');
-    declare er22(*) byte data ('CAN''T DELETE TEMP FILE$');
+    declare er22(*) byte data ('TEMP FILE EXISTS$');
     declare er23(*) byte data ('HEX RECORD DOES NOT START WITH COLON$'); 
 
     declare errmsg(*) address data(
@@ -748,8 +748,16 @@ $if mpm
 $else
     call move(.odest,.dest,(frsize + 1));  /* save original dest */
 $endif
-    /* MOVE THREE CHARACTER EXTENT INTO DEST FCB */
-    CALL MOVE(.('$$$'),.DEST.FCB(FEXT),FEXTL);
+    /* Keep an explicit $$$ destination separate from the work file. */
+    if (dest.fcb(fext) and 7fh) = '$' and
+       (dest.fcb(fext+1) and 7fh) = '$' and
+       (dest.fcb(fext+2) and 7fh) = '$' then
+        call move(.('$P$'),.dest.fcb(fext),fextl);
+    else call move(.('$$$'),.dest.fcb(fext),fextl);
+    /* Search uses the default DMA, never the buffered input. */
+    call setdma(.buff);
+    call search(.dest);
+    if dcnt <> 255 then call xerror(10,.dest);
 $if mpm
     odest.fcb(6) = odest.fcb(6) or 80h;
     call open(.odest);  /* try to open destination file */
@@ -759,17 +767,12 @@ $if mpm
     else if (exten and 0fh) <> 0 then /* file exists */
         call xerror(7,.odest);        /* but can't open - error */
 
-    CALL DELETE(.DEST); /* REMOVE OLD $$$ FILE */
-    if dcnt = 255 and exten <> 0 then
-        /* cant delete temp file */
-        call xerror(10,.dest);
     CALL MAKE(.DEST); /* CREATE A NEW ONE */
     IF DCNT = 255 THEN 
         if (exten and 0fh) = 0 then 
             call xerror(11,.dest);  /* no directory space */
         else call xerror(12,.dest);  /* make file error */
 $else
-    CALL DELETE(.DEST); /* REMOVE OLD $$$ FILE */
     CALL MAKE(.DEST); /* CREATE A NEW ONE */
     IF DCNT = 255 THEN
         call xerror(11,.dest);  /* no directory space */
