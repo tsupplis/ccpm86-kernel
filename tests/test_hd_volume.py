@@ -170,15 +170,17 @@ stacktop:
 (F/'hdtest.asm').write_text(asm);run('nasm','-f','bin','hdtest.asm','-o','hdtest.bin');payload=(F/'hdtest.bin').read_bytes();paras=math.ceil(len(payload)/16);header=bytearray(128);header[0]=1;struct.pack_into('<HHHH',header,1,paras,0,paras,0);(F/'hdtest.cmd').write_bytes(header+payload+bytes(paras*16-len(payload)))
 config=ROOT/('media/cdos86.cfg' if cdos else 'media/ccpm86.cfg' if ccpm else 'cpm86-320.cfg')
 shutil.copyfile(ROOT/('media/diskdefs' if ccpm or cdos else 'diskdefs'),F/'diskdefs')
-bootbase=ROOT/('media/cdos86base.img' if cdos else 'kernel/tests/work/blank.img') if ccpm or cdos else F/'empty.img'
+bootbase = ROOT / 'kernel/tests/work' / ('os-native.img' if A.system == 'native' else 'os.img')
 if not (ccpm or cdos):
+    bootbase = F/'empty.img'
     run('python3', str(TOOLS/'pack_floppy_320.py'), str(bootbase), '--format', 'cpm86-320', '--boot',
         str(ROOT/'commands/dskmaint/bootsect.bin'), '--loader',
         str(ROOT/'commands/dskmaint/loader.bin'))
     run('python3', str(TOOLS/'pack_floppy_order.py'), 'twist', str(bootbase), str(bootbase))
 run('python3',str(TOOLS/'pack_floppy_order.py'),'untwist',str(bootbase),'floppy.logical')
 fmt='ccpm86-320' if ccpm or cdos else 'cpm86-320'
-run('cpmcp','-f',fmt,'floppy.logical',str(kernel),'0:CCPM.SYS' if ccpm or cdos else '0:CPM.SYS')
+if not (ccpm or cdos):
+    run('cpmcp','-f',fmt,'floppy.logical',str(kernel),'0:CPM.SYS')
 run('cpmcp','-f',fmt,'floppy.logical','hdtest.cmd','0:HDTEST.CMD')
 run('python3',str(TOOLS/'pack_floppy_order.py'),'twist','floppy.logical','floppy.img')
 cfg=config.read_text().replace('driver = "sdl"','driver = "null"').replace('sdl:lowpass=5000','null')

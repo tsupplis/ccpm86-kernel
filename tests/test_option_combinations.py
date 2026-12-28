@@ -13,29 +13,26 @@ import subprocess
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
-CCPM=(ROOT/'media/ccpm86.cfg').exists()
-OS='CCP/M' if CCPM else 'CDOS'
+KERNEL = ROOT / 'kernel/tests/work'
 PAUSE='Press any key to continue...'
 KEYS={' ':'Space',':':'+Shift Semicolon -Shift','.':'Period','[':'LeftBracket',
       ']':'RightBracket',',':'Comma',';':'Semicolon','=':'Equal',
       '(':'+Shift 9 -Shift',')':'+Shift 0 -Shift'}
 
 
-def check():
+def check(slash_options):
     folder=Path(tempfile.mkdtemp(prefix='dir-combinations-'))
-    print(OS,'diagnostics:',folder,flush=True)
+    print('DIR diagnostics:',folder,flush=True)
     def run(*args):
         return subprocess.run(args,cwd=folder,capture_output=True,check=True)
     try:
         shutil.copyfile(ROOT/'media/diskdefs',folder/'diskdefs')
         twist=str(ROOT/'tools/pack_floppy_order.py')
-        base=ROOT/('kernel/tests/work/blank.img' if CCPM else 'media/cdos86base.img')
-        run('python3',twist,'untwist',str(base),'boot.logical')
-        run('cpmcp','-f','ccpm86-320','boot.logical',str(ROOT/'kernel/sysgen/ccpm.sys'),'0:CCPM.SYS')
+        run('python3',twist,'untwist',str(KERNEL/'os.img'),'boot.logical')
         for name in ('dir','sdir','type'):
             run('cpmcp','-f','ccpm86-320','boot.logical',str(ROOT/'commands'/name/(name+'.cmd')),'0:')
-        run('python3',twist,'twist','boot.logical','boot.img')
-        run('python3',twist,'untwist',str(base),'data.logical')
+        run('python3',twist,'twist','boot.logical','os.img')
+        shutil.copyfile(KERNEL / 'blank.raw', folder / 'data.logical')
         data=bytearray((folder/'data.logical').read_bytes())
         data[4096:6144]=b'\xe5'*2048
         (folder/'data.logical').write_bytes(data)
@@ -47,18 +44,11 @@ def check():
         (folder/'long.txt').write_bytes(b''.join(f'line {n:02}\r\n'.encode() for n in range(50))+b'\x1a')
         run('cpmcp','-f','ccpm86-320','data.logical','long.txt','0:LONG.TXT')
         run('python3',twist,'twist','data.logical','data.img')
-        config=ROOT/('media/ccpm86.cfg' if CCPM else 'media/cdos86.cfg')
-        cfg=config.read_text().replace('driver = "sdl"','driver = "null"')
-        cfg=re.sub(r'driver\s*=\s*"sdl[^"]*"','driver = "null"',cfg)
-        cfg=re.sub(r'(?m)^path\s*=\s*"([^"\n]+)"',lambda m:'path = "'+str((config.parent/m[1]).resolve())+'"',cfg)
-        cfg=re.sub(r'disk\s*\{.*?\}', '', cfg, flags=re.S)
-        cfg+='\ndisk { drive=0 type="auto" file="boot.img" optional=0 }\n'
-        cfg+='disk { drive=1 type="auto" file="data.img" optional=0 }\n'
-        (folder/'cfg').write_text(cfg)
+        shutil.copyfile(KERNEL / 'pce.cfg', folder / 'cfg')
         # command, must pause (None = either), selected filename prefix, error
         cases=[]
         for command in ('dir','dir.cmd'):
-            specs='b: /l' if not CCPM and command=='dir' else 'b: b: b: b: b:'
+            specs='b: /l' if slash_options and command=='dir' else 'b: b: b: b: b:'
             for option,prefix in (('[sp','S'),('[ps]','S'),('[pg0','N'),('[g0p]','N'),
                                   ('[spg0]','S'),('[g0sp]','S'),('[s,p,g0]','S'),
                                   ('[s p g0]','S'),('[s][p][g0]','S'),('[g1p]','U')):
@@ -67,7 +57,7 @@ def check():
             cases.append((f'{command} {specs}',False,'N',False))
             for option in ('[pg16]','[gp]','[spx]','[pg999]'):
                 cases.append((f'{command} b: {option}',False,None,True))
-        if not CCPM:
+        if slash_options:
             for option in ('/S /P /G0','[S] /P [G0]','/P [S,G0]'):
                 cases.append(('dir b: /l '+option,True,'S',False))
         for option,paused,prefix in (
@@ -111,7 +101,7 @@ def check():
                 assert re.search(r'\b'+prefix+r'\d{2}\b',screen),(text,'missing selected files',screen)
                 for other in ('N','S','U'):
                     if other!=prefix:assert not re.search(r'\b'+other+r'\d{2}\b',screen),(text,'wrong group',screen)
-        print(f'PASS: {OS}, {len(cases)} DIR / SDIR / TYPE option combinations; paging, filters, users, invalid input and state reset',flush=True)
+        print(f'PASS: {len(cases)} DIR / SDIR / TYPE option combinations; paging, filters, users, invalid input and state reset',flush=True)
     except BaseException:
         print('Retained diagnostics:',folder,flush=True)
         raise
@@ -120,4 +110,7 @@ def check():
 
 
 if __name__=='__main__':
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--slash-options', action='store_true',
+                        help='exercise internal DIR with /L and slash options')
+    check(parser.parse_args().slash_options)

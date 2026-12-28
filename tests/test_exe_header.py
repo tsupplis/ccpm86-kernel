@@ -12,9 +12,7 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parent.parent
 MEDIA=ROOT/'media'
-CDOS=(MEDIA/'cdos86.cfg').exists()
-SYSTEM='cdos86' if CDOS else 'ccpm86'
-TOOLS='cdostools' if CDOS else 'ccpmtools'
+KERNEL = ROOT / 'kernel/tests/work'
 FIXTURE=ROOT/'kernel/rsp3/tests/exe_header.asm'
 # All possible paragraph offsets within a 128-byte record, larger headers,
 # a >64-KiB image and both 0/512 full-final-page conventions.
@@ -25,22 +23,16 @@ CASES += [(32,65553,'valid'),(48,464,'full512'),(512,512,'full512'),
 
 def check(start):
     cases=CASES[start:start+3]
-    with tempfile.TemporaryDirectory(prefix=SYSTEM+'-exe-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='exe-') as temporary:
         folder=Path(temporary)
         def run(*args):
             result=subprocess.run(args,cwd=MEDIA,capture_output=True)
             assert result.returncode==0,(args,result.stderr.decode(errors='replace'))
             return result
         twist=str(ROOT/'tools/pack_floppy_order.py')
-        shutil.copyfile(ROOT/'kernel/tests/work/os.img',folder/(SYSTEM+'.img'))
+        shutil.copyfile(KERNEL/'os.img',folder/'os.img')
         logical=folder/'logical.img'
-        if CDOS:
-            run('python3',twist,'untwist',str(MEDIA/(SYSTEM+'base.img')),str(logical))
-        else:
-            run('python3',str(ROOT/'tools/pack_floppy_320.py'),str(logical),'--format','ccpm86-320',
-                '--boot','../commands/dskmaint/bootsect.bin','--loader','../commands/dskmaint/loader.bin',
-                '--label','CCPM86  31')
-        assert logical.exists(), ('twist output missing',list(folder.iterdir()))
+        shutil.copyfile(KERNEL / 'blank.raw', logical)
         for local,(header_bytes,image_bytes,kind) in enumerate(cases):
             number=start+local
             payload=folder/'payload.bin'
@@ -65,14 +57,8 @@ def check(start):
         com=folder/'control.com'
         run('nasm','-f','bin',str(FIXTURE),'-DCOM','-DCASEID='+str(start),'-o',str(com))
         run('cpmcp','-f','ccpm86-320',str(logical),str(com),'0:control.com')
-        run('python3',twist,'twist',str(logical),str(folder/'fixtures.img'))
-        cfg=(MEDIA/(SYSTEM+'.cfg')).read_text()
-        cfg=cfg.replace('"rom"', f'"{MEDIA / "rom"}"')
-        cfg=cfg.replace('driver = "sdl"','driver = "null"')
-        cfg=cfg.replace('driver      = "sdl:lowpass=5000"','driver      = "null"')
-        cfg=cfg.replace(TOOLS+'.img','fixtures.img')
-        # Optional extra drives are absent in this isolated run.
-        (folder/(SYSTEM+'.cfg')).write_text(cfg)
+        run('python3',twist,'twist',str(logical),str(folder/'data.img'))
+        shutil.copyfile(KERNEL / 'pce.cfg', folder / 'pce.cfg')
         commands=['c f000000']
         def command(text,label):
             for char in text+'\n':
@@ -85,7 +71,7 @@ def check(start):
         command('b:control.com','control')
         commands.append('q')
         with (folder/'pce.log').open('wb') as log:
-            subprocess.run(['pce-ibmpc','-c',SYSTEM+'.cfg','-t','null','-g','vga'],
+            subprocess.run(['pce-ibmpc','-c','pce.cfg','-t','null','-g','vga'],
                            cwd=folder,input=('\n'.join(commands)+'\n').encode(),
                            stdout=log,stderr=log,timeout=60,check=True)
         def screen(label):
@@ -105,7 +91,7 @@ def check(start):
         text=screen('control')
         assert f'COM H{start:02} PASS' in text,text
         assert [line.strip() for line in text.splitlines() if line.strip()][-1]=='A>',text
-    print(f'PASS {SYSTEM}: EXE cases {start:02}–{start+len(cases)-1:02}; relocation, entry, tail bytes and COM recovery',flush=True)
+    print(f'PASS: EXE cases {start:02}–{start+len(cases)-1:02}; relocation, entry, tail bytes and COM recovery',flush=True)
 
 
 if __name__=='__main__':
