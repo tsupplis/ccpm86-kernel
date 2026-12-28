@@ -225,6 +225,26 @@ def boot(folder, image, system_image, target, drive="B", *, initially_read_only=
     return screen, status
 
 
+def check_fat(screen, status, refusal):
+    """Check the command's response, independently of the initial B: selection."""
+    # The guest leaves blank rows around errors and before the next prompt.
+    screen = "\n".join(line for line in screen.splitlines() if line)
+    status = "\n".join(line for line in status.splitlines() if line)
+    assert "Directory entries scanned:" not in screen, screen
+    if refusal:
+        # BDOS 4.1 selects B: and CHKCPMFS itself declines the scan.
+        assert "B>a:chkcpmfs b:" in screen, screen
+        assert f"\n{refusal}\nB>\n" in screen, screen
+        assert "B: RW" in status, status
+    else:
+        # BDOS 3.1 rejects drive selection (function 14) before the FAT probe.
+        # SHOW must independently report the same error and return to A:.
+        error = "CP/M Error On B: Invalid Drive\nBdos Function = 14\nA>\n"
+        _, command, result = screen.partition("A>a:chkcpmfs b:\nCHKCPMFS ")
+        assert command and error in result, screen
+        assert "A>a:show b:\n" + error in status, status
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--formats', nargs='+', type=int,
@@ -243,19 +263,27 @@ def main():
     with tempfile.TemporaryDirectory(prefix="chkcpmfs-") as directory:
         folder = Path(directory)
         system_image, system_counts = prepare_system(folder, image, disk_format, cwd)
+
+        # A: is the same boot disk for every B: geometry. Scan it once.
+        screen, status = boot(folder, image, system_image, image.parent / "blank.img", "A")
+        assert "Drive A  DPB block shift" in screen, screen
+        assert (f"Directory entries scanned: {system_counts[0]}  "
+                f"block references checked: {system_counts[1]}") in screen, screen
+        assert "Consistency errors: 0" in screen and "ERROR:" not in screen, screen
+        assert "A: RW" in status, status
+        print(f"PASS: {image.name} system disk scan; images unchanged", flush=True)
+
+        # These FAT12 disks are always 320 KiB, independent of the CP/M formats.
+        for name in ("empty", "label", "file"):
+            fat = prepare_fat(folder, "fat-" + name, label=name == "label", sentinel=name == "file")
+            screen, status = boot(folder, image, system_image, fat, clear=bool(refusal))
+            check_fat(screen, status, refusal)
+            print(f"PASS: {image.name} FAT {name} refused; images unchanged", flush=True)
+
         for size in args.formats:
             empty = prepare_empty(folder, image, cwd, size)
             data_format = disk_format if size == 320 else f'cpm86-{size}'
             clean, bad, shared, entries, references = prepare_data(folder, empty, data_format, cwd)
-
-            if refusal:
-                screen, status = boot(folder, image, system_image, clean, "A")
-                assert system_counts is not None
-                assert "Drive A  DPB block shift" in screen, screen
-                assert (f"Directory entries scanned: {system_counts[0]}  "
-                        f"block references checked: {system_counts[1]}") in screen, screen
-                assert "Consistency errors: 0" in screen and "ERROR:" not in screen, screen
-                assert "A: RW" in status, status
 
             screen, status = boot(folder, image, system_image, empty, clear=bool(refusal))
             assert "Drive B  DPB block shift" in screen, screen
@@ -283,21 +311,9 @@ def main():
             assert "Review the reported directory-entry errors." in screen, screen
             assert "B: RW" in status, status
 
-            if refusal:
-                fats = (prepare_fat(folder, "fat-empty"),
-                        prepare_fat(folder, "fat-label", label=True),
-                        prepare_fat(folder, "fat-file", sentinel=True))
-                for fat in fats:
-                    screen, status = boot(folder, image, system_image, fat, clear=bool(refusal))
-                    assert refusal in screen, screen
-                    assert "Directory entries scanned:" not in screen, screen
-                    assert "B: RW" in status, status
-            cases = 8 if refusal else 4
-            print(f"PASS: {image.name} {size}K: {cases} scan cases; images unchanged", flush=True)
+            print(f"PASS: {image.name} {size}K: 4 scan cases; images unchanged", flush=True)
     print(f"PASS: live {image.name} empty/multi-user/multi-extent/cross-linked scans, "
-          "RO preservation and restoration"
-          + (", FAT refusal" if refusal else "")
-          + "; images unchanged")
+          "RO preservation and restoration, FAT refusal; images unchanged")
 
 
 if __name__ == "__main__":
