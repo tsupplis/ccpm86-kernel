@@ -102,3 +102,18 @@ work/wmenu.ok: test_wmenu.py $(MENU_BOOTS) $(MENU_DATA) $(KERNEL)/pce.cfg
 
 clean:
 	$(RM) -r work
+
+# Compare the two actual physical disks after the guest utilities exit.
+DISK_TESTS = $(addprefix work/disk-,$(DISK_SIZES))
+$(DISK_TESTS): work/disk-%: FORCE test_disk_commands_live.py $(KERNEL)/os.img \
+    $(KERNEL)/pce.cfg $(ORDER) $(ASSETS)/diskdefs $(COMMANDS)/disk/dcopy.cmd \
+    $(COMMANDS)/disk/dcomp.cmd $(DISK_INPUTS)
+	mkdir -p $@
+	$(PYTHON) test_disk_commands_live.py $(DISK_GEOMETRY) $* --output $@ \
+	    --kernel "$(KERNEL)" --pce "$(PCE)"
+	grep -F 'Copy complete' $@/dcopy.txt
+	grep -F 'Diskettes compare ok' $@/dcomp.txt
+	cmp $@/os.img $@/data.img
+
+work/disks.ok: $(DISK_TESTS)
+	touch $@

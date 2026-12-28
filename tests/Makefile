@@ -2,6 +2,8 @@
 export PYTHONPATH=$(CURDIR)/../tools
 FIXTURES = work/os.img work/os-native.img work/data.img $(MENU_BOOTS) work/con.img
 RESULTS = work/disk_xios_unit.ok work/hd_capacity.ok work/con.ok work/rsp.ok work/paging.ok work/menu-files.ok
+DISK_SIZES = 9
+DISK_GEOMETRY = --sectors
 VIDEO_PROFILE = ccpm86
 VIDEO_SYMBOLS = ../kernel/con/xios.sym
 LOAD_ERROR = Command error: Invalid or unreadable executable file
@@ -77,8 +79,4 @@ work/menu-files.ok: work/wmenu.ok
 	    (cd $(ASSETS) && cpmls -f ccpm86-320 $(CURDIR)/work/saved.raw) > work/list; \
 	    if grep -iE 'window0\.[wb]\$$' work/list; then exit 1; fi; \
 	done
-	touch $@
-
-work/disks.ok: test_ccpm86_disk_commands_live.py $(KERNEL)/os.img $(KERNEL)/pce.cfg | work
-	$(PYTHON) test_ccpm86_disk_commands_live.py
 	touch $@

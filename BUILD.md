@@ -144,6 +144,26 @@ Each component exposes one `test` target. If it has a nested
 in that order and propagates failures. The root integration suite follows
 the same convention. Only the kernel owns the reusable boot disks.
 
+### Shared integration rules
+
+The [integration Makefile](tests/Makefile) supplies the fixture lists,
+guest messages and case selections to [integration.mk](tests/integration.mk).
+The shared rules run the XIOS unit checks under emu2 before the live
+graphics cases. PCE uses the kernel configuration and a separate writable
+disk pair for each run. Make compares the physical disks after DCOPY and
+DCOMP and checks the files saved by WMENU.
+
+| Group | CCP/M-86 inputs and coverage |
+| --- | --- |
+| Graphics | Six adapters, three DOS and three native 40-column cases, and two native Hercules cases |
+| EXE loading | H00–H17 in six batches with the PC-MODE rejection message and a COM recovery check per batch |
+| WMENU | Zero-based window numbering, both boot images, menu editing and snapshot replacement |
+| Disk commands | Nine-sector physical copies of a CP/M disk with patterned extra sectors |
+
+The command Makefile keeps the production build ordered. Its `test`
+target schedules one suite per directory, including GENDEF and PL/I INITDIR.
+The default is serial. Parallel jobs each start their own emulators.
+
 The root records checksums of the built commands, kernel files and private
 disks before running command and integration tests. A changed or missing
 file fails the suite and the comparison shows its path. The temporary
