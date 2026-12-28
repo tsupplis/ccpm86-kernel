@@ -12,7 +12,7 @@ define aztec
  test $$? -eq 0 && test $$status -eq 0
 endef
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: genccpm.cmd
 
@@ -22,8 +22,14 @@ genccpm.cmd: $(OBJECTS)
 %.o: %.c Makefile $(wildcard *.h)
 	$(call aztec,$(CFLAGS) -c -o $@ $<)
 
-check: all
+# Run without kernel modules. emu2 can return zero for a guest exit(1),
+# so compare GENCCPM's diagnostic and verify that no system was written.
+test: all tests/missing.txt
 	cmdinfo genccpm.cmd
+	@cd tests && output=$$(emu2 ../genccpm.cmd </dev/null 2>&1) && \
+	    printf '%s\n' "$$output" | tr -d '\r' | sed 's/ *$$//; /^$$/d' | diff missing.txt -
+	@test ! -e tests/ccpm.sys
+	@echo "GENCCPM passed (seven missing modules, no CCPM.SYS)"
 
 clean:
 	$(RM) $(OBJECTS) genccpm.cmd

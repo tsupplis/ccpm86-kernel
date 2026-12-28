@@ -34,7 +34,7 @@ the FCB disk-map flag tests cannot match.
 ## Verification
 
 PCE regressions against the OEM binaries (`base/`) run from the CDOS
-root; CCP/M uses `make check` (structural) only.
+root; CCP/M uses `make test` (structural) only.
 `make check-show` covers options, DOS rejection, drive selection,
 user counts, labels/stamping and free space on CP/M and FAT12.
 

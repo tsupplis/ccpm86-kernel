@@ -8,7 +8,7 @@ User-facing commands and key bindings are documented in README.md and HELP.
 
 DATE.CMD and TOD.CMD interpret 00–79 as 2000–2079 and 80–99 as
 1980–1999, matching CDOS. The 1978 day-count epoch remains unchanged.
-`tools/test_date_shortcuts.py` tests all 100 short years plus leap days against each
+`tests/test_date_shortcuts.py` tests all 100 short years plus leap days against each
 linked command with a private clock. HELP documents the same window.
 
 ## Console and CCP/TMP
@@ -57,7 +57,7 @@ linked command with a private clock. HELP documents the same window.
   the system drive selected by GENCCPM. Hard-disk startup selects the BIOS boot
   disk after the installed floppies (normally C:), avoiding an erroneous B:
   selection after successful hard-disk login. Temporary-drive configuration is
-  unchanged by hard-disk login. `python3 tools/test_boot_drive.py` checks the built XIOS
+  unchanged by hard-disk login. `python3 tests/test_boot_drive.py` checks the built XIOS
   startup routines with synthetic BIOS geometry and disk-login results.
 - BIOS RTC startup and time-setting support preserve the software-clock fallback
   and required interrupt vectors. Date display/input handles century rollover.
@@ -135,8 +135,8 @@ remain outside this check.
 | PIP | Ship PIP4 fixes; the source is shared with CDOS and prints `CONCURRENT PIP VERSION 4.1N`. BDOS requirement remains 3.1. |
 | HELP | Rebuild indexed help, restore original CONFIG/maintenance/DDT86/SET/FILESPEC/window topics and examples, correct function-key defaults, and document PIP archive/confirmation options and HEX validation; support topics beyond 64 KiB. |
 | DREDIX | Use BDOS keyboard input and console escapes with a local 80x24 screen buffer; preserve navigation, highlighting and console restoration. |
-| SYSDISK | Reconstruct readable source with byte-identical output; retain the original OS-version guard. |
-| INITDIR | Rebuild with corrected PL/I object conversion: preserve frame/target relocations and reserved DATA storage. Track declaration/converter dependencies; explicit `make -C commands/initdir.pli check` exercises timestamp creation/removal on disposable disks. |
+| SYSDISK | Reconstruct readable assembly and retain the original OS-version guard. |
+| INITDIR | Rebuild with corrected PL/I object conversion: preserve frame/target relocations and reserved DATA storage. Track declaration/converter dependencies; explicit `make -C commands/initdir.pli test` exercises timestamp creation/removal on disposable disks. |
 | Resident processes | Rebuild supplied sources; remove PIN's duplicate Ctrl-C declaration and obsolete standalone CLS/SYSDISK RSPs. |
 | GENCCPM | Correct three-byte RTM flag serialization; size disk buffers to keep kernel/RSP data within 64 KiB. |
 | Build/media | Track source dependencies, rebuild the byte-identical 4,096-byte boot track (including loader extent count), remove the alternate loader/TCOPY, and handle physical floppy track ordering, including reversed head-1 cylinders. |
@@ -151,8 +151,8 @@ remain outside this check.
 - Each 8086 segment remains limited to 64 KiB; CMD group requests and an
   application's memory model impose additional limits.
 
-`make check` verifies reconstructed binaries, boot-track identity, disk geometry
-and image contents. `make check-pce` covers booting, console switching, editing
+`make -C media test` verifies packaged binaries, boot-track identity, disk geometry
+and image contents. It also covers booting, console switching, editing
 and recall, SETDEF/search/SUB execution, command diagnostics, HELP, SDIR, SYSDISK,
 DREDIX and window utilities. Separate PCE checks with IBM EGA/VGA ROMs cover
 palettes, native EGA drawing and repeated graphics/text transitions.
@@ -289,7 +289,7 @@ as application compatibility.
   rendered columns while keeping the complete 320 KB system disk within capacity.
   Include
   dependencies rebuild DIR.RSP, DIR.CMD and TYPE.CMD when paging sources change.
-  `make check-paging` runs disposable PCE fixtures for all four variants.
+  `make test` runs disposable PCE fixtures for all four variants.
 
 ## TYPE: bracketed page length
 
@@ -308,7 +308,7 @@ in `kernel/con/xbegin.lib`; WMENU waits for the existing XIOS event and needs
 no binary change. Boot a rebuilt system image to enable the new binding.
 No manager is loaded automatically; WMENU must already be installed.
 Console shortcuts Ctrl+Alt+1..4 and Ctrl+Alt+Tab retain their existing behavior.
-`make check-wmenu` exercises all three wake keys, hide, Abort, uninstalled
+`make test` exercises all three wake keys, hide, Abort, uninstalled
 hotkey suppression and ordinary zero input on disposable PCE media.
 
 WMENU/WINDOW color changes previously updated only VS_ATTRIB, so the window
@@ -317,7 +317,7 @@ to do nothing. The tools now repaint the virtual-console attributes and redraw
 the window (`RECOLOR`, ported from the Concurrent DOS 4.1 tools). This is a
 tools-only fix: the kernel, PCTMP and TMP are unchanged. The live check runs
 every displayed menu command and passes under both PCTMP (`ccpm86.img`) and
-native TMP (`python3 tools/test_ccpm86_wmenu.py ccpmnative.img`).
+native TMP (both cases run through `make test`).
 
 ## Shared WINDOW/WMENU sources
 
@@ -379,8 +379,8 @@ this complete bounded-reader correction, including image and relocation
 bounds. It is retained as the reference model; no duplicate reader is added.
 Its per-console CODE sidecars preserve the reconstructed DATA layout.
 
-Both independent projects contain the same local `tools/test_exe_header.py`
-and `kernel/rsp3/tests/exe_header.asm` fixtures. `make check-exe` exercises
+Both independent projects contain the same local `tests/test_exe_header.py`
+and `kernel/rsp3/tests/exe_header.asm` fixtures. `make test` exercises
 32/48/64/80/96/112/128/144/256/512/528/65552-byte headers, a >64-KiB image,
 both full-final-page conventions, relocation, nonzero CS:IP, final image bytes,
 malformed/truncated input, and COM execution after errors. NASM is used only
@@ -424,7 +424,7 @@ selectors and text/CGA paths remain separate. Text restoration reloads the
 ROM text mode/font before redrawing the console. No saved graphics contexts,
 EGA monochrome 0Fh, VESA, arbitrary pages or font-loading API is introduced.
 
-`make check-graphics` runs assembled-XIOS validation with synthetic ROM
+`make test` runs assembled-XIOS validation with synthetic ROM
 results, then disposable PCE VGA, EGA and CGA graphics runs. NASM builds only these
 host-side test fixtures; production assembly still uses ASM86.
 
@@ -565,7 +565,7 @@ use 40 columns. Returning to normal text or leaving DOS restores the saved
 keep the source pointer consistent when a burst starts, fixing native line
 insertion. No EGA monochrome graphics mode is added.
 
-`make check-text40` runs booted CGA/EGA/VGA fixtures, including native-only
+`make test` runs booted CGA/EGA/VGA fixtures, including native-only
 CCP/M selection, output and restoration. The existing graphics regression
 suite remains separate.
 
@@ -579,7 +579,7 @@ EGA monochrome retains its mode-7 text console and rejects colour modes.
 The IBM VGA BIOS requires matching equipment video bits for mode 0Fh;
 these return to their startup selection for colour graphics and text.
 
-`make check-graphics` includes PCE EGA monochrome (switches 0x0a), colour
+`make test` includes PCE EGA monochrome (switches 0x0a), colour
 EGA, VGA, CGA and Hercules. Tests cover pixel read/write and XOR, bounds,
 page rejection, graphics characters/TTY, scrolling, mode queries, actual
 BIOS modes and text restoration. Hercules mode 7Fh and native graphics
@@ -593,7 +593,7 @@ implements bounded pixel reads/writes and XOR, and restores the saved
 monochrome text console. It shares the existing graphics-owner checks and
 mode descriptor table; the DOS interface is described below.
 
-`make check-hercules` checks bank addressing, last-pixel placement,
+`make test` checks bank addressing, last-pixel placement,
 bounds/page rejection, XOR, saved text restoration and plain-MDA rejection.
 
 ## Native Hercules graphics text

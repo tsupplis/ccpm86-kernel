@@ -1,0 +1,5 @@
+GENCCPM  v3.1  [2/7/84]
+GENerate SYStem image for Concurrent CP/M-86 3.1
+Can't find these modules:
+SYSDAT.CON SUP.CON RTM.CON MEM.CON CIO.CON BDOS.CON XIOS.CON
+Please find the correct modules

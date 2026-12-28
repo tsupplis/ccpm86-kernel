@@ -8,6 +8,7 @@
 #include "runos.h"
 
 int BDOS(int function, ...);
+void rsvstk(unsigned bytes);
 
 static void *allocate_catalog(void *context, unsigned bytes)
 {
@@ -75,6 +76,9 @@ int main(int argc, char **argv)
         }
         if (fm_layout_apply(&config, &model))
             config.unsupported = 1; /* Invalid geometry retains the default layout. */
+        /* Aztec malloc can extend the heap even on a failed request.
+         * Leave 4 KiB below SP for navigation and actions during retries. */
+        rsvstk(4096);
         memory.context = 0;
         memory.allocate = allocate_catalog;
         memory.release = release_catalog;

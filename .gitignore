@@ -39,7 +39,6 @@ local/**
 /commands/dskmaint/*.bin
 /commands/dskmaint/*.inc
 /commands/dform/*.inc
-/commands/dform/test/__pycache__/
 
 /commands/helphlp/help.hlp
 /kernel/sysgen/ccpm.old
@@ -74,3 +73,16 @@ local/**
 
 # GENDEF's frozen comparison input belongs to source control, not media.
 !/commands/gendef/original.cmd
+
+# Generated DDT86 source tables. Keep the bootstrap inputs tracked.
+/commands/ddt86/build/optab.dat
+/commands/ddt86/build/optab.lit
+
+/commands/helphlp/helpwrk/
+
+# Logical media templates
+/media/blank320.tmp
+/media/blank1440.tmp
+
+# Per-component, disposable test results and kernel-owned test images.
+**/tests/work/

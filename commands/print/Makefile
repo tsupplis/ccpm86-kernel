@@ -14,7 +14,7 @@ define aztec
  test $$? -eq 0 && test $$status -eq 0
 endef
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: print.cmd
 
@@ -24,8 +24,12 @@ print.cmd: $(OBJECTS)
 %.o: %.c Makefile $(wildcard *.h)
 	$(call aztec,$(CFLAGS) -c -o $@ $<)
 
-check: all
-	cmdinfo print.cmd
+test: all tests/groups.txt
+	@set -e; for file in print.cmd; do \
+	    echo "Checking $$file"; \
+	    report=$$(cmdinfo "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
 
 clean:
 	$(RM) $(OBJECTS) print.cmd

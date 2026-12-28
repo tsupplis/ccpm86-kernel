@@ -1,5 +1,5 @@
 # ERA — Intel PL/M compilation, link/locate, then GENCMD packaging.
-# all builds the declared tools; check validates them; clean removes generated files.
+# all builds the declared tools; test validates them; clean removes generated files.
 
 CMDINFO=cmdinfo
 INTEL_PLM86=intel_plm86
@@ -11,7 +11,7 @@ GENCMD=cpm86_gencmd
 
 TOOLS=era.cmd eraq.cmd
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
@@ -23,16 +23,14 @@ ERAQ_BASE = $(shell awk '/DATS +DATA/{s=$$1; $(PARA)}' eraq.mp2)
 ERAQ_MEM  = $(shell awk '/MEMORY +MEMORY/{s=$$1; $(PARA)}' eraq.mp2)
 ERAQ_MIN  = $(shell printf '%x' $$((0x$(ERAQ_MEM)-0x$(ERAQ_BASE))))
 
-eraq.cmd: eraq.h86 Makefile
+eraq.cmd: eraq.h86 eraq.mp2 Makefile
 	@test -n "$(ERAQ_BASE)" -a -n "$(ERAQ_MEM)" || \
 	  { echo "era: cannot derive DATS/MEMORY from eraq.mp2"; exit 1; }
 	$(GENCMD) $< 'data[b$(ERAQ_BASE) m$(ERAQ_MIN) xfff]'
 	$(CMDINFO) $@
 
-eraq.loc: eraq.obj scd.obj Makefile
-	$(INTEL_LINK86) scd.obj, $(basename $@).obj to $(basename $@).lnk
-	$(INTEL_LOC86) $(basename $@).lnk 'od(sm(code,dats,data,stack,const))' \
-		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $(basename $@).loc
+eraq.lnk: eraq.obj scd.obj Makefile
+	$(INTEL_LINK86) scd.obj, eraq.obj to $@
 
 # BBB and MMM for gencmd's data[bBBB,mMMM,xfff], derived from era.mp2:
 #   BBB = start of dats segment / 16 (e.g. 1000)
@@ -41,20 +39,22 @@ ERA_BASE = $(shell awk '/DATS +DATA/{s=$$1; $(PARA)}' era.mp2)
 ERA_MEM  = $(shell awk '/MEMORY +MEMORY/{s=$$1; $(PARA)}' era.mp2)
 ERA_MIN  = $(shell printf '%x' $$((0x$(ERA_MEM)-0x$(ERA_BASE))))
 
-era.cmd: era.h86 Makefile
+era.cmd: era.h86 era.mp2 Makefile
 	@test -n "$(ERA_BASE)" -a -n "$(ERA_MEM)" || \
 	  { echo "era: cannot derive DATS/MEMORY from era.mp2"; exit 1; }
 	$(GENCMD) $< 'data[b$(ERA_BASE) m$(ERA_MIN) xfff]'
 	$(CMDINFO) $@
 
-era.loc: era.obj scd.obj Makefile
-	$(INTEL_LINK86) scd.obj, $(basename $@).obj to $(basename $@).lnk
-	$(INTEL_LOC86) $(basename $@).lnk 'od(sm(code,dats,data,stack,const))' \
-		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $(basename $@).loc
+era.lnk: era.obj scd.obj Makefile
+	$(INTEL_LINK86) scd.obj, era.obj to $@
 
-%.h86: %.loc Makefile
+%.loc %.mp2: %.lnk Makefile
+	$(INTEL_LOC86) $< 'od(sm(code,dats,data,stack,const))' \
+		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $*.loc
+
+$(TOOLS:.cmd=.h86): %.h86: %.loc %.mp2 Makefile
 	$(INTEL_OH86) $<
-	mv $*.hex $*.h86
+	mv $*.hex $@
 
 %.obj: %.a86 Makefile
 	$(INTEL_ASM86) $<
@@ -66,6 +66,10 @@ clean:
 	rm -f *.sys *.loc *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn ccpmtest.img
 	rm -f *.loc *.mp? *.lnk
 
-# Structural validation; byte comparisons or runtime checks are separate where available.
-check: all
-	@set -e; for file in $(TOOLS); do $(CMDINFO) $$file; done
+# Compare the ordered group types with the command’s expected memory layout.
+test: all tests/groups.txt
+	@set -e; for file in $(TOOLS); do \
+	    echo "Checking $$file"; \
+	    report=$$($(CMDINFO) "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done

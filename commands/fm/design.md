@@ -6,8 +6,10 @@ viewer are temporary overlays. The distributed executable browses CP/M and FAT l
 ## Architecture (C4)
 
 Context: a user browses CDOS files through a native console. One Aztec C executable
-contains portable models/controllers/views and native adapters. Host tests link
-portable units with injected services; PCE checks the native ABI and screen flow.
+contains portable models/controllers/views and native adapters. The functional
+check runs only the prebuilt FM.CMD under the project's own OS in PCE. It
+compares screen output and saved files with independent fixture data.
+Optional host diagnostics link portable units with injected services.
 
 ```mermaid
 flowchart TD
@@ -69,8 +71,8 @@ enforced; it must not be represented as completed merely because it is documente
 | Partial outcomes | Completed, failed and unprocessed items remain distinguishable. | Ordered successful/failed prefixes and unprocessed suffix; failure after one item and cancellation after progress tested. No arbitrary out-of-order results. |
 | Readability | Descriptive names, consistent formatting, comments explaining decisions, no unexplained policy constants. | Named commands and bindings, expanded controller branches and documented navigation/job policy. Full interface prototypes on native and host builds; touched files use ANSI definitions. |
 | Documentation | Headers define ownership, lifetime, arguments and errors. Documentation describes actual behaviour and names outstanding gaps. | fm.h and this document; no claim of original-FM parity. |
-| Testability | Units run through injected interfaces without PCE, native libraries, replaced globals or included implementation files. | test/views.c injects recording/failing output; Type/Copy/browser tests inject failing filesystem services. |
-| Verification | Test boundaries, failure cleanup and state transitions, not merely successful examples. Verify native compiler/ABI separately. | Host tests built with warnings as errors; Aztec native build; separate PCE suite. |
+| Testability | Units run through injected interfaces without PCE, native libraries, replaced globals or included implementation files. | tests/views.c injects recording/failing output; Type/Copy/browser tests inject failing filesystem services. |
+| Verification | Test boundaries, failure cleanup and state transitions, not merely successful examples. Verify native compiler/ABI separately. | `make test` compiles host diagnostics with warnings as errors and exercises the native executable on a private kernel image. |
 
 ## Interface contracts
 
@@ -177,9 +179,11 @@ selection, marking, filtering, directory slots, metadata, Type and Copy.
 Current action coverage and the code budget are tracked in model.md.
 
 The application owns the action request until completion/cancellation. Type and
-Copy borrow it rather than duplicating its target array. Catalog storage uses
-an injected allocator, grows from 32 entries to at most 1,024, and is released
-by the browser. Failed growth reports a valid partial listing with an error.
+Copy borrow it rather than duplicating its target array. The browser uses an
+injected allocator to reserve one catalog at open and releases it at close.
+It tries 1,024 entries first and halves the request down to 32. If another
+matching file exceeds that capacity, the browser warns and keeps the valid
+partial listing.
 The real model contains no fixture places, mock bookmarks or simulated-job state.
 
 Ten production host suites and the compiled dependency check validate the

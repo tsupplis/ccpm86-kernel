@@ -1,5 +1,5 @@
 # SET — Intel PL/M-86 / Intel ASM86 build.
-# all builds local outputs; check validates them; clean removes generated files.
+# all builds local outputs; test validates them; clean removes generated files.
 
 CMDINFO=cmdinfo
 INTEL_PLM86=intel_plm86
@@ -11,7 +11,7 @@ GENCMD=cpm86_gencmd
 
 TOOLS=set.cmd
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 
 all: $(TOOLS)
@@ -24,7 +24,7 @@ GENCMD_BASE = $(shell awk '/DATS +DATA/{s=$$1; $(PARA)}' set.mp2)
 GENCMD_MEM  = $(shell awk '/MEMORY +MEMORY/{s=$$1; $(PARA)}' set.mp2)
 GENCMD_MIN  = $(shell printf '%x' $$((0x$(GENCMD_MEM)-0x$(GENCMD_BASE))))
 
-set.cmd: set.h86 Makefile
+set.cmd: set.h86 set.mp2 Makefile
 	@test -n "$(GENCMD_BASE)" -a -n "$(GENCMD_MEM)" || \
 	  { echo "set: cannot derive DATS/MEMORY from set.mp2"; exit 1; }
 	$(GENCMD) $< 'data[b$(GENCMD_BASE) m$(GENCMD_MIN) xfff]'
@@ -32,15 +32,17 @@ set.cmd: set.h86 Makefile
 
 set.obj: copyrt.lit vaxcmd.lit vermpm.lit proces.lit uda.lit Makefile
 
-set.loc: set.obj scd.obj Makefile
-	$(INTEL_LINK86) scd.obj, $(basename $@).obj to $(basename $@).lnk
-	$(INTEL_LOC86) $(basename $@).lnk 'od(sm(code,dats,data,stack,const))' \
-		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $(basename $@).loc
+set.lnk: set.obj scd.obj Makefile
+	$(INTEL_LINK86) scd.obj, set.obj to $@
+
+%.loc %.mp2: %.lnk Makefile
+	$(INTEL_LOC86) $< 'od(sm(code,dats,data,stack,const))' \
+		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $*.loc
 
 # Convert the located Intel object to H86.
-%.h86: %.loc Makefile
+$(TOOLS:.cmd=.h86): %.h86: %.loc %.mp2 Makefile
 	$(INTEL_OH86) $<
-	mv $*.hex $*.h86
+	mv $*.hex $@
 
 # Assemble relocatable objects; retain the module-specific linker layout.
 %.obj: %.a86 Makefile $(wildcard *.lib *.equ *.def *.inc)
@@ -56,5 +58,9 @@ clean:
 	rm -f *.loc *.mp? *.lnk
 
 # Validate the structure of each rebuilt command/component.
-check: all
-	@set -e; for f in $(TOOLS); do $(CMDINFO) $$f; done
+test: all tests/groups.txt
+	@set -e; for file in $(TOOLS); do \
+	    echo "Checking $$file"; \
+	    report=$$($(CMDINFO) "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done

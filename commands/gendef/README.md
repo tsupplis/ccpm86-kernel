@@ -23,7 +23,7 @@ operands are rejected; existing definitions without ORG are unchanged.
 The PC BIOS defines `FD160`, `FD320` and `FDTABLES`, then includes
 `pcdisks.lib` directly. No intermediate extraction or format copies are used.
 
-Run `make` to build and `make check` to compare generated LIB files with
+Run `make` to build and `make test` to compare generated LIB files with
 the shipped tool under emu2. Build with the same Intel PL/M-86 / ASM86 / LINK86 / LOC86 / OH86
 and GENCMD tools used by `commands/ed`. The Makefile derives the DATA
 base and minimum allocation from the locator map. Sources originate in
@@ -46,7 +46,7 @@ reports group enlargement and no explicit start address; GENCMD starts CODE
 at zero through the startup jump. These diagnostics are retained in listings.
 The rebuilt CMD differs from the shipped binary in compiler output/layout.
 
-Under emu2, `make check` passes 50 checks across the PC and Apple
+Under emu2, `make test` passes 50 checks across the PC and Apple
 format definitions and a skewed format with a DPB alias. Default, $C, $O,
 $Z and $COZ output remains byte-identical to the shipped tool, including
 CP/M record padding. Adding B retains exactly the corresponding DPB
@@ -58,4 +58,4 @@ This does not establish correctness for every geometry or error case.
 
 Distribution recipes and `tools/build_disk_tables.sh` use the rebuilt
 `commands/gendef/gendef.cmd`. The original `base/gendef.cmd` remains the
-reference used by `make check`.
+reference used by `make test`.

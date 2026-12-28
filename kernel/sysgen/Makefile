@@ -75,11 +75,14 @@ ccpm-native.sys: ../../commands/genccpm/genccpm.cmd genccpm-native.in Makefile $
 	cp native/ccpm.sys $@
 	cmdinfo $@
 
+test: all tests/test_sysgen.py
+	python3 -B tests/test_sysgen.py $(SNIPPETS)
+
 clean:
 	$(RM) native/*.con native/*.rsp native/*.sys native/*.old
 	rm -f *.sys *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn
 	rm -f *.con *.rsp
 	rm -f ccpm86.img ccpmtest.img
 
-.PHONY: all clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:

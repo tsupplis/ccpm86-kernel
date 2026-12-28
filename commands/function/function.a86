@@ -2,9 +2,6 @@
 ; FUNCTION - Concurrent CP/M-86 function key programmer, version 2.0.
 ; Copyright (C) 1983, Digital Research, Inc.  Last change: 26 JAN 84.
 ;
-; Reconstructed from base/function.cmd; make check compares the entire CMD.
-; funcorg.a86 is the invariant reconstruction; function.a86 is the maintained copy.
-; Build both and verify against the reference: make -C commands/function check
 ;
 ; Usage: FUNCTION       interactive editor
 ;        FUNCTION file  load definitions from a text file

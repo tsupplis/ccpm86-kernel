@@ -1,5 +1,5 @@
 # TOD — Intel PL/M compilation, link/locate, then GENCMD packaging.
-# all builds the declared tools; check validates them; clean removes generated files.
+# all builds the declared tools; test validates them; clean removes generated files.
 
 CMDINFO=cmdinfo
 INTEL_PLM86=intel_plm86
@@ -11,7 +11,7 @@ GENCMD=cpm86_gencmd
 
 TOOLS=tod.cmd
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
@@ -23,20 +23,22 @@ GENCMD_BASE = $(shell awk '/DATS +DATA/{s=$$1; $(PARA)}' tod.mp2)
 GENCMD_MEM  = $(shell awk '/MEMORY +MEMORY/{s=$$1; $(PARA)}' tod.mp2)
 GENCMD_MIN  = $(shell printf '%x' $$((0x$(GENCMD_MEM)-0x$(GENCMD_BASE))))
 
-tod.cmd: tod.h86 Makefile
+tod.cmd: tod.h86 tod.mp2 Makefile
 	@test -n "$(GENCMD_BASE)" -a -n "$(GENCMD_MEM)" || \
 	  { echo "tod: cannot derive DATS/MEMORY from tod.mp2"; exit 1; }
 	$(GENCMD) $< 'data[b$(GENCMD_BASE) m$(GENCMD_MIN) xfff]'
 	$(CMDINFO) $@
 
-tod.loc: tod.obj scd.obj Makefile
-	$(INTEL_LINK86) scd.obj, $(basename $@).obj to $(basename $@).lnk
-	$(INTEL_LOC86) $(basename $@).lnk 'od(sm(code,dats,data,stack,const))' \
-		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $(basename $@).loc
+tod.lnk: tod.obj scd.obj Makefile
+	$(INTEL_LINK86) scd.obj, tod.obj to $@
 
-%.h86: %.loc Makefile
+%.loc %.mp2: %.lnk Makefile
+	$(INTEL_LOC86) $< 'od(sm(code,dats,data,stack,const))' \
+		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $*.loc
+
+$(TOOLS:.cmd=.h86): %.h86: %.loc %.mp2 Makefile
 	$(INTEL_OH86) $<
-	mv $*.hex $*.h86
+	mv $*.hex $@
 
 %.obj: %.a86 Makefile
 	$(INTEL_ASM86) $<
@@ -45,10 +47,17 @@ tod.loc: tod.obj scd.obj Makefile
 	$(INTEL_PLM86) $< debug 'optimize(3)' xref
 
 clean:
+	$(RM) -r tests/work
 	rm -f *.sys *.loc *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn ccpmtest.img
 	rm -f *.loc *.mp? *.lnk
 
-# Structural validation; byte comparisons or runtime checks are separate where available.
-check: all
-	@set -e; for file in $(TOOLS); do $(CMDINFO) $$file; done
-	python3 -B ../../tools/test_date_shortcuts.py tod
+# Compare the ordered group types with the command’s expected memory layout.
+test: all tests/groups.txt
+	@set -e; for file in $(TOOLS); do \
+	    echo "Checking $$file"; \
+	    report=$$($(CMDINFO) "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
+	mkdir -p tests/work
+	@trap '$(RM) -r tests/work' EXIT; \
+	TMPDIR="$(CURDIR)/tests/work" PYTHONOPTIMIZE=0 python3 -B ../../tests/test_date_shortcuts.py tod

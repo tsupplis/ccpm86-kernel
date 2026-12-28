@@ -7,13 +7,15 @@ BIN2ASM=bin2asm
 TOOLS=dform.cmd
 INCS=bootsect.inc loader.inc
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
 dform.obj: dform.a86 ccpmio.a86 $(INCS) Makefile
 
-# Let DSKMAINT check its inputs on every build. Consumers track the binary timestamps.
+# Approved exception B13. DFORM may invoke DSKMAINT to refresh
+# bootsect.bin and loader.bin for the formatter.
+# DSKMAINT owns these files. DFORM tracks their timestamps.
 .PHONY: FORCE
 FORCE:
 
@@ -36,8 +38,13 @@ dform.cmd: dform.obj Makefile
 	@grep -qE 'Number of errors: +0\.' $*.log || \
 	  { echo "*** $<: assembly errors"; rm -f $@; exit 1; }
 
-check: all
-	python3 -B test/check.py
+# Keep temporary files and interpreter caches out of the source tree.
+test: all
+	mkdir -p tests/work
+	@set -e; trap '$(RM) -r tests/work' EXIT; \
+	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
+	python3 -B tests/test_check.py
 
 clean:
+	$(RM) -r tests/work
 	rm -f *.cmd *.obj *.sym *.lst *.prn *.log *.mp? *.loc *.lnk $(INCS)

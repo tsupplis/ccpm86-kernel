@@ -6,10 +6,10 @@ The CP/M-86 disassembly was used as a reference. This is version 1.1, dated 26 J
 and command tails such as `CONFIG P3 1200 7 ODD 2`. Printer 3/4 map to
 serial ports 0/1. It has separate CODE, DATA and STACK groups, unlike the
 CP/M reference, and rejects interactive use from a user terminal.
-`header.py` removes GENCMD's empty EXTRA descriptor; it changes no
-allocated segment or executable byte.
-
-Byte equality verifies layout and encodings; it does not exercise hardware.
+ASM86 and GENCMD leave descriptor 2 unused and put STACK in descriptor 3.
+The CCP/M loader skips unused descriptors in both header validation and
+allocation (see `kernel/con/load.sup`, `chv_next` and `ch_more`).
+The historical command packs STACK into descriptor 2 instead.
 
 ## Disassembly coverage and encoding
 

@@ -577,7 +577,7 @@ end countdir;
 getXFCB: procedure(i) external;
         declare i       bin fixed(7);
 
-         if nxfcb <= MAXSAVE then do;
+         if nxfcb < MAXSAVE then do;
                 nxfcb = nxfcb + 1;
                 XFCBs(nxfcb).user = usernum - 16;
                 XFCBs(nxfcb).name = infcb2(i).name;
@@ -685,9 +685,10 @@ end buildnew;
 /*++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
 
 
-compare: procedure(k) returns(fixed(7)) external;
+compare: procedure(k) returns(fixed(15)) external;
 
-        declare (i,j,k)         bin fixed(7),
+        declare (j,k)           bin fixed(7),
+                i               bin fixed(15),
                 1 direc(0:127)  based(dirptr),
                  2 user         fixed(7),
                  2 name(11)     char(1),
@@ -698,12 +699,8 @@ compare: procedure(k) returns(fixed(7)) external;
                  2 name(11)     char(1),
                  2 rest         char(9);
 
-                                                /* compare fcb with XFCB list;
-                                                   return position in list if
-                                                   found, 0 otherwise.
-                                                   Nullify usernum field in 
-                                                   XFCB list (=99) if found.
-                                                   Decrement #xfcb as well.*/
+        /* A match marks its own slot. Keep the full search range
+           because later XFCBs remain in their original slots. */
         do i = 1 to nxfcb;
                 if XFCBs(i).user ~= 99 then do;
                         if XFCBs(i).user = direc(k).user then do;
@@ -715,7 +712,6 @@ compare: procedure(k) returns(fixed(7)) external;
 
                                                 /* found a match */
                                 XFCBs(i).user = 99;
-                                nxfcb = nxfcb - 1;
                                 return(i);
 
 outx:                   end;
@@ -734,32 +730,26 @@ moreXFCB: procedure external;
                                                       do this again.  */
         declare (i,k)   bin fixed(7);
 
-        dcnt = enddcnt;                 /* go to end of directory */
-        if ~findXFCB(k) then            /* work backwards trying to find
-                                           last known XFCB...if not found
-                                           then something very strange has
-                                           happened; */
-            call errprint(errWHAT);
+        dcnt = 0;
+        if ~findXFCB(k) then call errprint(errWHAT);
 
-        notsaved = 0;                   /* now in last sector where last XFCB
-                                           occurs...look for other XFCB that
-                                           we know is there.  */
+        notsaved = 0;
         nxfcb = 0;
 
         dcnt = dcnt + 1;
-        lastdcnt = dcnt;                /* save position of last XFCB + 1 */
-        lasti = k + 1;                  /* index in sector */
         do while(dcnt <= enddcnt);
                 do i = k+1 to nfcbs while(dcnt <= enddcnt);
                         usernum = dirm(i).user;
                         if usernum > 15 & usernum < 32 then call getXFCB(i);
                         dcnt = dcnt + 1;
                 end;
-                k = 0;
-                call read_sector(dcnt,dirptr);
+                k = -1;                         /* next sector starts at 0 */
+                if dcnt <= enddcnt then call read_sector(dcnt,dirptr);
         end;
+        lastx = lastx + nxfcb;
 
-        dcnt = 0;                               /* go to start of dir */
+        outptr = dirptr;                 /* update the sector we write */
+        dcnt = 0;
         do while(dcnt <= enddcnt);
                 call read_sector(dcnt,dirptr);
                 outdcnt = dcnt;
@@ -778,31 +768,31 @@ end moreXFCB;
 
 findXFCB: procedure(idx) returns(bit(1)) external;
 
-                                /* find the last known XFCB...starts from the
-                                   last written sector in the dir and goes
-                                   backwards...hopefully that's faster */
-        declare idx     fixed(7);
+        /* Conversion preserves XFCB order. Locate the last saved entry
+           by count, even when two users have the same file name. */
+        declare idx fixed(7), seen fixed(15);
 
-        do while(dcnt > 0);
+        seen = 0;
+        do while(dcnt <= enddcnt);
                 call read_sector(dcnt,dirptr);
-                do idx = 0 to nfcbs while(dcnt > 0);
+                do idx = 0 to nfcbs while(dcnt <= enddcnt);
                         usernum = dirm(idx).user;
-                        if usernum > 15 & usernum < 32 then
-                                if XFCBs(lastx).name = infcb2(idx).name then
-                                        return(true);
-                        dcnt = dcnt - 1;
+                        if usernum > 15 & usernum < 32 then do;
+                                seen = seen + 1;
+                                if seen = lastx then return(true);
+                        end;
+                        dcnt = dcnt + 1;
                 end;
         end;
 
-        return(false);          /* big trouble...*/
-
+        return(false);
 end findXFCB;
 
 
 putXFCB: procedure(k) external;
                                 /* if this is extent 0 fold and names match
                                    then update SFCB from XFCB */
-        declare (k,j)   fixed(7);
+        declare k fixed(7), j fixed(15);
 
                         if dirm(k).fext <= dpb_mask.extmsk then do;
                            j = compare(k);

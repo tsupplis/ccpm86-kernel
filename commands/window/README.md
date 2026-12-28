@@ -39,11 +39,9 @@ Color changes repaint existing text without clearing it. Write defaults to
 Both commands use Aztec C with `-Ospeed -squeeze` and the local XIOS adapter in `xios.asm`. Each CMD reserves its linked data and a 2 KiB stack.
 
 ```sh
-make -C commands/window
-make -C commands/window check
-make check-window
+make kernel
+make -C commands/window test
+make test
 ```
 
-`check` runs host parser and XIOS-dispatch tests. `check-window` runs CCP/M
-PCTMP/native TMP menu tests or CDOS OEM/menu/color comparisons on disposable
-images. The source rewrite is not byte-identical to the OEM programs.
+The local target runs host parser and XIOS-dispatch tests and the GLASS guest. The root target also verifies both WMENU personalities on private images. The source rewrite is not byte-identical to the OEM programs.

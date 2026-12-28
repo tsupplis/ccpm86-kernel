@@ -102,38 +102,25 @@ static void sort_entries(struct fm_browser *browser, int count)
     }
 }
 
-/* Catalog capacity doubles from 32 entries, up to the 1,024-entry limit.
- * Doubling bounds allocation churn and old-plus-new storage during growth.
- * One allocation owns both arrays. A failed allocation preserves existing
- * storage; the caller reports its partial listing. No job is active here. */
-static int reserve_catalog(struct fm_browser *browser, int count)
+/* Keep both arrays in one block for the session. Growing a live block
+ * can fragment the 64 KiB DATA group even when the final catalog fits. */
+static int allocate_catalog(struct fm_browser *browser)
 {
     void *storage;
-    struct fm_entry *entries;
-    int capacity, index;
+    int capacity;
 
-    if (count <= browser->capacity)
-        return FM_FS_OK;
-    capacity = browser->capacity ? browser->capacity * 2 : 32;
-    while (capacity < count)
-        capacity *= 2;
-    if (capacity > FM_MAX_FILES)
-        return FM_FS_LIMIT;
-    storage = (*browser->memory->allocate)(
-        browser->memory->context, capacity * (sizeof(struct fm_entry) + sizeof(struct fm_file)));
-    if (!storage)
-        return FM_FS_ERROR;
-    entries = (struct fm_entry *)storage;
-    for (index = 0; index < count - 1 && index < browser->capacity; ++index) {
-        entries[index] = browser->entries[index];
+    for (capacity = FM_MAX_FILES; capacity >= 32; capacity /= 2) {
+        storage = (*browser->memory->allocate)(
+            browser->memory->context, capacity * (sizeof(struct fm_entry) + sizeof(struct fm_file)));
+        if (storage) {
+            browser->catalog_storage = storage;
+            browser->capacity = capacity;
+            browser->entries = (struct fm_entry *)storage;
+            browser->files = (struct fm_file *)(browser->entries + capacity);
+            return FM_FS_OK;
+        }
     }
-    if (browser->catalog_storage)
-        (*browser->memory->release)(browser->memory->context, browser->catalog_storage);
-    browser->catalog_storage = storage;
-    browser->capacity = capacity;
-    browser->entries = entries;
-    browser->files = (struct fm_file *)((char *)storage + capacity * sizeof(struct fm_entry));
-    return FM_FS_OK;
+    return FM_FS_ERROR;
 }
 
 /* Commit only after the new listing opens. Later read errors report an
@@ -176,16 +163,15 @@ static int refresh(struct fm_browser *browser, struct fm_model *model,
     model->device.location = browser->location_text;
     strcpy(browser->capacity_text, "Unknown");
     model->device.capacity = browser->capacity_text;
-    while (count < FM_MAX_FILES) {
+    for (;;) {
         result = (*fs->list_next)(fs->context, handle, &extra);
         if (result != FM_FS_OK)
             break;
         if (extra.directory || !subset_match(extra.name, browser->subset))
             continue;
-        if (reserve_catalog(browser, count + 1)) {
-            result = FM_FS_ERROR;
+        /* Only another matching file makes a full listing incomplete. */
+        if (count == browser->capacity)
             break;
-        }
         strcpy(browser->entries[count].name, extra.name);
         browser->entries[count].directory = extra.directory;
         browser->files[count].directory = browser->entries[count].directory;
@@ -193,8 +179,6 @@ static int refresh(struct fm_browser *browser, struct fm_model *model,
         browser->files[count].detail = browser->entries[count].directory ? "<DIR>" : "";
         ++count;
     }
-    if (count == FM_MAX_FILES)
-        result = (*fs->list_next)(fs->context, handle, &extra);
     closed = (*fs->list_close)(fs->context, handle);
     if (!closed && fs->space && !fs->space(fs->context, location->drive, &kib))
         snprintf(browser->capacity_text, sizeof(browser->capacity_text), "%luk", kib);
@@ -530,7 +514,7 @@ int fm_browser_open(struct fm_browser *browser, struct fm_model *model,
     browser->capacity = 0;
     browser->entries = 0;
     browser->files = 0;
-    if (reserve_catalog(browser, 1))
+    if (allocate_catalog(browser))
         return FM_FS_ERROR;
     browser->entries[0].name[0] = 0;
     browser->slot_set[0] = browser->slot_set[1] = 0;

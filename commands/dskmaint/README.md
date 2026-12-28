@@ -32,7 +32,7 @@ The sources remain identical to the CP/M-86 copies, with independent builds.
 
 ## Validation
 
-`make check-live` requires both local kernels already built. It runs the
+`make test` requires both local kernels already built. It runs the
 existing PCE installation against disposable disks in a temporary directory:
 five formats × two console personalities × format/copy cases. Each copy case
 also invokes standalone verification. Checks include menu readiness, automatic
@@ -41,4 +41,4 @@ return to the command prompt. Two additional cases check format cancellation
 and refusal to copy between unlike formats, with both disks unchanged.
 No user disk is used.
 
-For a targeted run: `python3 -B test/live.py --variants pctmp --formats 720`.
+For a targeted run: `python3 -B tests/test_live.py --variants pctmp --formats 720`.

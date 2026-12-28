@@ -7,7 +7,7 @@ PYTHON=python3
 
 TOOLS=batch.cmd
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
@@ -20,7 +20,16 @@ all: $(TOOLS)
 %.h86: %.a86 Makefile
 	$(ASM86) $<
 
-check: $(TOOLS)
+test: all tests/groups.txt
+	@set -e; for file in $(TOOLS); do \
+	    echo "Checking $$file"; \
+	    report=$$($(CMDINFO) "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
+	mkdir -p tests/work
+	@set -e; trap '$(RM) -r tests/work' EXIT; \
+	TMPDIR="$(CURDIR)/tests/work" PYTHONOPTIMIZE=0 python3 -B tests/test_batch.py
 
 clean:
+	$(RM) -r tests/work
 	rm -f *.cmd *.obj *.h86 *.sym *.lst *.prn *.log

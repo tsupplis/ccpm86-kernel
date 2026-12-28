@@ -44,7 +44,7 @@ were checked against both kernels. Serial terminals remain unsupported.
 | Edit | F6 invokes DREDIX.CMD with the selected filename and optional arguments |
 | Help | F1 invokes HELP.CMD with an optional topic |
 | Disk utilities | Copy Diskette invokes DCOPY.CMD; Format Diskette invokes DFORM.CMD. Arguments are passed to the utility |
-| Limits | 1,024 files per catalog with explicit overflow warning; directory picker pages independently |
+| Limits | Up to 1,024 matching files per catalog. FM warns on overflow. The directory picker pages independently. |
 
 FAT browsing uses one private N:/O:/P: alias; Copy can reserve a second for
 the destination. Existing drive mappings remain intact.
@@ -54,19 +54,18 @@ Subsets, directory slots, Type and Copy use the filesystem adapter.
 
 ## Build and checks
 
-```
-make                       # Aztec 4.3 FM.CMD
-make check                 # native build + all host contract suites
-python3 test/browse.py      # CDOS-specific FAT/CP/M PCE regression
-```
+Build the kernel once from the repository root with `make kernel`.
+Then run `make -C commands/fm test`. The command builds FM.CMD, compiles
+and runs 18 host programs and checks the compiled dependency graph. PCE
+then boots a private kernel disk and loads this FM.CMD from B:. The test
+reads a text file, checks a multi-extent file, copies to user 4, renames
+the original and cancels a deletion. Make compares the directory listing
+and the extracted files after exit. All generated test files are confined
+to `tests/work/` and removed on success or failure.
 
-`make check` runs 18 host programs and the architecture check. They cover
-disabled-action dispatch and rejected FAT calls on CCP/M.
-
-PCE tests use disposable disks and close their own emulator. The native display
-releases the screen mutex before input or BDOS I/O. Host tests inject filesystem,
-display and job services without an emulator. Host suites and a compiled dependency check cover the contracts,
-including metadata conversion and selection while changing display mode.
+The test Makefile accepts `FM_CMD`, `FM_TEST_BOOT`, `FM_MEDIA` and
+`FM_ORDER`. Pass absolute paths when overriding them from the parent.
+`FM_MEDIA` supplies the PCE configuration, ROMs and disk definitions.
 
 [design.md](design.md) defines contracts, invariants, modules, keybindings and the
 completed framework phases. CP/M/FAT browsing and Type now use the shared
@@ -124,7 +123,7 @@ verifies both output files, as well as recalling a stored FAT location.
 
 Real mode reads `FM.CFG` from the current location, falling back to the system drive, user 0
 (or its FAT root) when it cannot open that file. It accepts the eight colour
-assignments in the reference `test/fm.cfg`, with original colour numbering, case-insensitive
+assignments in the reference `tests/fm.cfg`, with original colour numbering, case-insensitive
 keywords and significant spacing. CR/LF, Ctrl-Z and an unterminated final line
 are accepted. Colours outside 0–15 and oversized lines are ignored. A read or
 close failure keeps defaults. Invalid layout or alternate OVPMODE produces a warning.
@@ -152,19 +151,22 @@ Measured with `aztec43_acc -target=cpm86 -Osize`, standard runtime only (no `-lm
 
 | Native production image | Bytes |
 |---|---:|
-| Code (paragraph-aligned CMD group) | 54,528 |
+| Code (paragraph-aligned CMD group) | 54,304 |
 | Initialized data in CMD | 10,704 |
 | Minimum data allocation (including runtime reservations) | 40,992 |
-| Code remaining below 64 KiB | 11,008 |
+| Code remaining below 64 KiB | 11,232 |
 
 `FM.CMD` is the native build target. CDOS packages it on the administration disk;
 this compatibility change does not modify either repository's media rules.
 
-Catalog heap storage is additional: 32 entries initially, doubling to 1,024.
-Each native entry plus its view descriptor occupies 21 bytes: 672 bytes initially,
-2,688 for a 100-file listing, or 21,504 at capacity. Growth briefly holds old and
-new blocks; allocator overhead and stack usage are additional. Thus the static
-reduction is not a claim that peak RAM has fallen by the same percentage.
+At startup FM calls the Aztec CP/M runtime's `rsvstk(4096)` to protect
+4 KiB of stack before trying to allocate the catalog. A failed request
+can still grow the heap. The browser asks for 1,024 files first. Each native
+entry and its view descriptor occupy 21 bytes, or 21,504 bytes at full
+capacity. If the allocation fails, the browser halves the request down to
+32 files (672 bytes). It keeps the first successful block until close.
+This reserves more memory for small directories and avoids allocating two
+catalogs at once. The DATA minimum does not guarantee room for 1,024 files.
 
 The former DRC build used 58,624 code bytes and 21,264 static data bytes.
 Historical component measurements and remaining-action estimates are retained
@@ -187,8 +189,8 @@ before committing. This is not an atomic transaction across concurrent external
 writers; final file locking and operation errors remain the kernel's responsibility.
 The selection snapshot remains stable until the sequence ends.
 
-`make check` includes mutation lifecycle tests. Native mutation acceptance:
-`FM_TEST_MUTATIONS=1 python3 test/browse.py` (disposable disks only).
+`make test` covers the mutation lifecycle. Run the CDOS acceptance test with
+`FM_TEST_MUTATIONS=1 python3 tests/test_browse.py` (disposable disks only).
 
 ## External programs
 
@@ -211,13 +213,13 @@ Esc cancels before launch; once running, the child owns keyboard interaction.
 Edit uses an external DREDIX, not a built-in editor. Disk operations and their
 confirmations belong to DCOPY/DFORM; FM adds no separate formatting logic.
 
-`FM_TEST_RUN=1 python3 test/browse.py` uses one disposable emulator session.
+`FM_TEST_RUN=1 python3 tests/test_browse.py` uses one disposable emulator session.
 The utility routes use harmless probe programs, so this test cannot format a disk.
 
 Verified: CMD and DOS EXE launch/return, F5/F6/F1 and both disk-action routes,
 missing-command errors, nested FAT working directories and CP/M user 4. Persisted
 child output was checked after emulator exit. Disk-action routes used probes,
-not destructive utilities. `make check` also covers DMA restoration and failures.
+not destructive utilities. `make test` covers DMA restoration and failures.
 
 ## Print and Free Memory
 
@@ -231,8 +233,8 @@ Physical printer waits remain the operating system's responsibility.
 Free Memory invokes `STOP.CMD` through the shared launcher, matching the original
 FM action. It does not add a separate memory manager.
 
-`make check` covers printer conversion, selection, errors and cancellation.
-`FM_TEST_ACTIONS=1 python3 test/browse.py` checks actual printer bytes and the
+`make test` covers printer conversion, selection, errors and cancellation.
+`FM_TEST_ACTIONS=1 python3 tests/test_browse.py` checks actual printer bytes and the
 STOP launch route in one disposable emulator session.
 
 Backup and Set Up System are implemented. Exact historical dialog parity and
@@ -290,9 +292,9 @@ These compare the preceding FMVIEW build, not the historical FM.
 
 ## UI acceptance — 13 November 2026
 
-`make check` passes, including directory paging, source/mark preservation during
+`make test` covers directory paging, source/mark preservation during
 Copy selection, bookmark clearing, label state and normal-colour arrow gutters.
-The combined `test/uilive.py` PCE pass verified listings, details, location
+The combined `tests/test_uilive.py` PCE pass verified listings, details, location
 selection, cancellation, Copy picker and bookmark store/return/clear. It uses
 `FM_TEST_FIXTURE` and disposable disk copies. The first attempt used an incorrect
 PCE Escape key name; the corrected combined run passed.
@@ -320,7 +322,7 @@ Marks use bounded bitset accessors, saving another 896 bytes of static RAM.
 Together these changes reduce static RAM by 2,278 bytes; paragraph-aligned code
 is 53,568 bytes, up 560 bytes from the pre-optimization build.
 
-Validation: `make check` passes, including mark-byte boundaries and the final
+`make test` covers mark-byte boundaries and the final
 catalog slot. One combined PCE run passed navigation, exact-page Type EOF,
 Copy with byte-for-byte destination verification and exit; its emulator closed.
 

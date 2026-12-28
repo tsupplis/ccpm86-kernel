@@ -1,5 +1,5 @@
 # DSKMAINT — local command build.
-# all builds the declared tools; check validates them; clean removes generated files.
+# all builds the declared tools; test validates them; clean removes generated files.
 
 CMDINFO=cmdinfo
 ASM86=cpm86_asm86
@@ -13,7 +13,7 @@ TOOLS=dskmaint.cmd
 IMAGES=bootsect.bin loader.bin
 INCS=bootsect.inc loader.inc
 
-.PHONY: all check clean check-dsk check-live
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: $(TOOLS) $(IMAGES)
 
@@ -41,11 +41,17 @@ dskmaint.cmd: dskmaint.h86 Makefile
 	$(BIN2ASM) -m -f $@ $<
 	unix2dos $@
 
-check: check-dsk
-check-dsk: dskmaint.cmd $(IMAGES)
-check-live: check
-	python3 -B test/live.py
+# Keep temporary files and interpreter caches out of the source tree.
+test: all
+	mkdir -p tests/work
+	@set -e; trap '$(RM) -r tests/work' EXIT; \
+	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
+	test "$$(wc -c < bootsect.bin)" -eq 147; \
+	test "$$(wc -c < loader.bin)" -le 1792; \
+	cmdinfo dskmaint.cmd; \
+	python3 -B tests/test_live.py
 
 clean:
+	$(RM) -r tests/work
 	rm -f *.cmd *.obj *.h86 *.lst *.sym *.log *.bin.boot *.mp? *.lnk
 	rm -f $(IMAGES) $(INCS)

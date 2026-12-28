@@ -1,6 +1,5 @@
 title 'SYSDISK - reconstructed Concurrent CP/M-86 system disk utility'
-; Reconstructed by disassembling the original binary (sysdisk.ref).
-; Keep instruction encodings, offsets, reserved bytes, and CMD layout intact.
+; Reconstructed from the CCP/M-86 system disk utility.
 ; BDOS 154 returns the system-data pointer.  The system disk is byte 4Bh.
 
 bdos equ 0e0h

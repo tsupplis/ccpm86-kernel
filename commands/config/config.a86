@@ -15,8 +15,6 @@
 ; Layout: separate CODE (0610h), DATA (0980h) and STACK (0100h) groups.
 ; All executable bytes are instructions; there are no raw opcode exceptions.
 ; DB contains the copyright, messages, screen/token tables and work areas.
-; GENCMD emits an empty EXTRA descriptor before STACK: header.py removes
-; only that empty descriptor. No code/data bytes are patched.
 ;*****************************************************************************
 
 	cseg

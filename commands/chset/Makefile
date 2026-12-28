@@ -12,7 +12,7 @@ define aztec
  test $$? -eq 0 && test $$status -eq 0
 endef
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: chset.cmd
 
@@ -22,13 +22,12 @@ chset.cmd: $(OBJECTS)
 %.o: %.c Makefile $(wildcard *.h)
 	$(call aztec,$(CFLAGS) -c -o $@ $<)
 
-test/iochk.cmd: test/iochk.o function.o
-	$(call aztec,-target=cpm86 -o $@ $^)
-
-check: all test/iochk.cmd
-	cmdinfo chset.cmd
-	@output=$$(emu2 test/iochk.cmd) && printf '%s\n' "$$output" && \
-	 printf '%s\n' "$$output" | tr -d '\r' | grep -Fxq 'CHSET I/O checks passed'
+test: all
+	@result=0; \
+	$(MAKE) -C tests && $(MAKE) -C tests test || result=$$?; \
+	$(MAKE) -C tests clean || exit 1; \
+	exit $$result
 
 clean:
-	$(RM) $(OBJECTS) chset.cmd test/iochk.o test/iochk.cmd
+	$(MAKE) -C tests clean
+	$(RM) $(OBJECTS) chset.cmd

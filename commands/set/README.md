@@ -50,7 +50,7 @@ media.` instead of prompting for a password or failing in INITDIR.
 ## Verification
 
 PCE regressions against the OEM binaries (`base/`) run from the CDOS
-root; CCP/M uses `make check` (structural) only.
+root; CCP/M uses `make test` (structural) only.
 `make check-set` compares attributes, wildcards, DOS directories,
 media guards, labels, password modes and drive RO/RW on CP/M/FAT12 pairs.
 OEM SET 3.1 SHA-256:

@@ -58,9 +58,16 @@ vout.loc: rhvout.obj pxios.obj vout.obj
 %.obj: %.plm
 	$(INTEL_PLM86) $< debug 'optimize(3)' xref
 
+test: all tests/groups.txt
+	@set -e; for file in $(SNIPPETS); do \
+	    echo "Checking $$file"; \
+	    report=$$(cmdinfo "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
+
 clean:
 	rm -f *.obj *.h86 *.sym *.lst *.rsp *.cmd *.loc *.lnk *.mp?
 
 
-.PHONY: all clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:

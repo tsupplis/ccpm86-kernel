@@ -13,7 +13,7 @@ define aztec
  test $$? -eq 0 && test $$status -eq 0
 endef
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: dredix.cmd
 
@@ -26,8 +26,12 @@ dredix.cmd: $(OBJECTS)
 %.o: %.asm Makefile
 	$(call aztec,-target=cpm86 -c -o $@ $<)
 
-check: all
-	cmdinfo dredix.cmd
+test: all tests/groups.txt
+	@set -e; for file in dredix.cmd; do \
+	    echo "Checking $$file"; \
+	    report=$$(cmdinfo "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
 
 clean:
 	$(RM) $(OBJECTS) dredix.cmd

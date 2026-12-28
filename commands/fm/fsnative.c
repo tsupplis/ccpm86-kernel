@@ -225,9 +225,9 @@ static int list_next(void *context, int handle, struct fm_entry *output)
             return slot == 255 ? FM_FS_END : FM_FS_ERROR;
         }
         entry = state->dma + slot * 32;
-        /* Only the first logical extent represents a new filename. */
-        if ((entry[0] & 255) != state->user ||
-            (state->media == FM_MEDIA_CPM && ((entry[12] & 31) || (entry[14] & 63))))
+        /* BDOS matches our EX=0 search using the disk's extent mask.
+         * The first directory entry can have EX=1 on a 320K disk. */
+        if ((entry[0] & 255) != state->user)
             continue;
         used = 0;
         for (index = 1; index < 9; ++index) {

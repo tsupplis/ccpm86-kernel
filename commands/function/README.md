@@ -4,17 +4,11 @@
 `../../base/function.cmd`. The earlier CP/M-86
 source remains available in Git history.
 
-Build and verify with:
-
-```sh
-make -C commands/function check
-```
-
-The check compares both complete executables with the reference, including
-group descriptors, reserved storage and file padding. The normal command build
-also builds FUNCTION, and the maintenance disk takes the maintained executable.
-ASM86 and GENCMD preserve the original group lengths. The build only compacts
-GENCMD's empty EXTRA descriptor slot so STACK follows DATA in the CMD header.
+Build with `make -C commands/function`. ASM86 and GENCMD preserve the
+original CODE, DATA and STACK lengths. GENCMD leaves descriptor 2 unused
+and puts STACK in descriptor 3. The historical command packs it into
+descriptor 2. The CCP/M loader skips unused descriptors in both header
+validation and allocation (see `kernel/con/load.sup`, `chv_next` and `ch_more`).
 
 The two historical versions share their purpose and several routines' roles:
 

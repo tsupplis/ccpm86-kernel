@@ -23,8 +23,13 @@ The two flavours select PCMODEXIOS and PCMODEENHANCEDKEYS through the existing
 pcmode.lib configuration. Native-only forces both off. Build both with
 `make -C kernel/con xios.con xiosnat.con` from the project root.
 
-The builder stages sources in kernel/con/.xios/<variant>, retains logs and use
-factors, and checks abi.json and fixed entry jumps before publishing CON/SYM/MAP.
+Make stages sources and keeps assembler and linker logs under
+`kernel/con/.xios/<variant>/`. Each build publishes a CON, SYM and MAP.
+Run `make -C kernel/con test` to verify both variants against `abi.json`,
+decode the entry jumps and compare the published files with the linker outputs.
+The check writes file size, loaded size and assembler use factors to
+`result.json` in each variant directory.
+
 SYS-DATA fields and fixed XIOS header offsets remain unchanged. Code and data
 share one loaded segment. HARD8087 prevents emulator substitution; the published
 header preserves optional-NDP behaviour because XIOS probes hardware itself.

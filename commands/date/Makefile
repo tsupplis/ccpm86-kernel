@@ -1,5 +1,5 @@
 # DATE — Intel PL/M-86 / Intel ASM86 build.
-# all builds local outputs; check validates them; clean removes generated files.
+# all builds local outputs; test validates them; clean removes generated files.
 
 CMDINFO=cmdinfo
 INTEL_PLM86=intel_plm86
@@ -11,7 +11,7 @@ GENCMD=cpm86_gencmd
 
 TOOLS=date.cmd
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 
 all: $(TOOLS)
@@ -24,21 +24,23 @@ GENCMD_BASE = $(shell awk '/DATS +DATA/{s=$$1; $(PARA)}' date.mp2)
 GENCMD_MEM  = $(shell awk '/MEMORY +MEMORY/{s=$$1; $(PARA)}' date.mp2)
 GENCMD_MIN  = $(shell printf '%x' $$((0x$(GENCMD_MEM)-0x$(GENCMD_BASE))))
 
-date.cmd: date.h86 Makefile
+date.cmd: date.h86 date.mp2 Makefile
 	@test -n "$(GENCMD_BASE)" -a -n "$(GENCMD_MEM)" || \
 	  { echo "date: cannot derive DATS/MEMORY from date.mp2"; exit 1; }
 	$(GENCMD) $< 'data[b$(GENCMD_BASE) m$(GENCMD_MIN) xfff]'
 	$(CMDINFO) $@
 
-date.loc: date.obj scd.obj Makefile
-	$(INTEL_LINK86) scd.obj, $(basename $@).obj to $(basename $@).lnk
-	$(INTEL_LOC86) $(basename $@).lnk 'od(sm(code,dats,data,stack,const))' \
-		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $(basename $@).loc
+date.lnk: date.obj scd.obj Makefile
+	$(INTEL_LINK86) scd.obj, date.obj to $@
+
+%.loc %.mp2: %.lnk Makefile
+	$(INTEL_LOC86) $< 'od(sm(code,dats,data,stack,const))' \
+		'ad(sm(code(0),dats(10000h)))' 'ss(stack(+32))'  to $*.loc
 
 # Convert the located Intel object to H86.
-%.h86: %.loc Makefile
+$(TOOLS:.cmd=.h86): %.h86: %.loc %.mp2 Makefile
 	$(INTEL_OH86) $<
-	mv $*.hex $*.h86
+	mv $*.hex $@
 
 # Assemble relocatable objects; retain the module-specific linker layout.
 %.obj: %.a86 Makefile $(wildcard *.lib *.equ *.def *.inc)
@@ -50,10 +52,17 @@ date.loc: date.obj scd.obj Makefile
 
 # Remove generated outputs only; preserve sources and reference files.
 clean:
+	$(RM) -r tests/work
 	rm -f *.sys *.loc *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn
 	rm -f *.loc *.mp? *.lnk
 
 # Validate the structure of each rebuilt command/component.
-check: all
-	@set -e; for f in $(TOOLS); do $(CMDINFO) $$f; done
-	python3 -B ../../tools/test_date_shortcuts.py date
+test: all tests/groups.txt
+	@set -e; for file in $(TOOLS); do \
+	    echo "Checking $$file"; \
+	    report=$$($(CMDINFO) "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
+	mkdir -p tests/work
+	@trap '$(RM) -r tests/work' EXIT; \
+	TMPDIR="$(CURDIR)/tests/work" PYTHONOPTIMIZE=0 python3 -B ../../tests/test_date_shortcuts.py date

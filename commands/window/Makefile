@@ -17,15 +17,14 @@ define aztec
  test $$? -eq 0 && test $$status -eq 0
 endef
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
 window.cmd: window.o command.o $(OBJECTS)
 wmenu.cmd: wmenu.o $(OBJECTS)
-livetest.cmd: livetest.o command.o $(OBJECTS)
 
-$(TOOLS) livetest.cmd: Makefile
+$(TOOLS): Makefile
 	$(call aztec,-target=cpm86 $(LDFLAGS) -o $@ $(filter %.o,$^))
 
 %.o: %.c Makefile $(wildcard *.h)
@@ -34,10 +33,12 @@ $(TOOLS) livetest.cmd: Makefile
 %.o: %.asm Makefile
 	$(call aztec,-target=cpm86 -c -o $@ $<)
 
-check: all
-	@set -e; for file in $(TOOLS); do cmdinfo $$file; done
-	$(HOSTCC) -std=gnu89 -DHOST_TEST -Wno-int-conversion -Wno-deprecated-non-prototype win.c command.c hostcheck.c -o hostcheck
-	./hostcheck
+test: all
+	@result=0; \
+	$(MAKE) -C tests && $(MAKE) -C tests test || result=$$?; \
+	$(MAKE) -C tests clean || exit 1; \
+	exit $$result
 
 clean:
-	$(RM) $(OBJECTS) $(TOOLS) window.o command.o wmenu.o livetest.o livetest.cmd hostcheck
+	$(MAKE) -C tests clean
+	$(RM) $(OBJECTS) $(TOOLS) window.o command.o wmenu.o

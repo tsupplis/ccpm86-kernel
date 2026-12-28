@@ -2,20 +2,20 @@
 
 `batch.a86` reconstructs the PC-MODE BATCH executable in `../../base/batch.cmd`
 (Digital Research build dated 05/17/84). The maintained `batch.a86`
-uses 64 zero bytes at CODE offsets 0041h..0080h in place of the original NOP
-patch area. Entry jumps over this area; its size and all later offsets stay
+uses the original 64-byte CODE reserve at offsets 0041h..0080h
+for an 18-byte read-ahead routine and 46 zero bytes. All later offsets stay
 unchanged.
 
 ```sh
-make -C commands/batch check
+make kernel
+make -C commands/batch test
 ```
 
-The check compares whole files: the header, 4,080-byte CODE group, 1,392-byte
-DATA group and final record padding. The maintained differences are constrained to the zero-filled patch reserve,
-the USER-note call, the DOS-alias bypass and the padded PAUSE message. The 200-byte private stack resides in
-DATA. ASM86 and GENCMD need no binary post-processing for this executable.
-The normal command build includes BATCH; system images install the maintained
-build and retain its SYS attribute for system-disk command searches.
+The test checks the CODE and DATA groups, installs the current BATCH.CMD
+on a private kernel disk and exercises USER, PAUSE and alias handling in
+PCE. It also checks the files left by the guest. The full historical byte
+comparison remains outstanding. The reconstruction has a 4,080-byte CODE
+group and a 1,392-byte DATA group including the 200-byte private stack.
 
 The source labels and comments cover:
 
@@ -42,8 +42,6 @@ including unbounded parameter expansion, the 12-byte scan of an 11-byte
 separator list, and the PCTmp name comparison's remaining-count test.
 
 This is the Concurrent PC-MODE interpreter, not a standalone CP/M-86 port.
-The byte comparison verifies the reconstruction and all original offsets;
-it does not constitute an interactive emulator test.
 
 ## Review against the historical BATCH source
 
@@ -66,9 +64,7 @@ The review confirms the shared command/parameter processing lineage:
 The later `movchar` explicitly checks the command length against 81h and
 sets `long_line` on overflow. That protection is not evidence that the
 older binary contains it. The reconstruction preserves its actual behavior.
-Both revisions have a 64-byte patch reserve; our maintained copy deliberately
-zeroes it while the invariant retains the original NOPs. `make check` still
-passes for the full original and the documented maintained difference.
+The original 64-byte patch reserve contains NOPs.
 
 The maintained build suppresses the USER media note and uses
 `Press any key to continue...` for PAUSE, matching PCTMP. Six NOPs and a
@@ -76,10 +72,8 @@ message-padding byte preserve the original layout.
 
 DEL/RENAME aliases are bypassed in the maintained build, matching the
 simplified PCTMP dispatch. ERA and REN remain explicit external commands.
-The old alias bytes remain unreachable to preserve the original layout;
-the invariant and strict expected-byte check include this one JMP patch.
+The old alias bytes remain unreachable to preserve the original layout.
 
 The maintained build reads ahead before echoing a command prompt, suppressing
 empty-line and EOF prompts. Its 18-byte helper uses the existing patch reserve;
-the remaining 46 bytes stay zero. All original addresses remain unchanged,
-and `make check` verifies every byte including this patch.
+the remaining 46 bytes stay zero. All original addresses remain unchanged.

@@ -10,7 +10,7 @@ are no build dependencies on another kernel project.
   output list (`TOOLS`) and any module, include or reference lists.
 - Keep `all` as the default target. Declare action targets `.PHONY` and use
   `.DELETE_ON_ERROR` so a failed recipe cannot leave a usable-looking output.
-- `all` builds local tools. `check` validates CMD structure or runs the stronger
+- `all` builds local tools. `test` validates CMD structure or runs the stronger
   comparison/runtime checks documented in that directory. `clean` removes
   generated files, using extension wildcards where appropriate; it preserves
   sources, invariant reconstructions, reference binaries and editor data.
@@ -31,5 +31,7 @@ including headers and padding. Maintained versions with intentional patches
 use their dedicated checks. A `cmdinfo` check alone verifies structure, not
 functional equivalence.
 
-Run `make -C commands check` for all command checks. This includes existing
-emulator-based checks such as INITDIR; it is broader than the root `make check`.
+Run `make kernel` to prepare live-test images, then `make -C commands test`
+to visit all 46 command components. The root `make test` includes the command
+suite. Use a single command's `test` target to narrow the run. Fixed test inputs
+belong under `tests/` and all generated test files go under `tests/work/`.

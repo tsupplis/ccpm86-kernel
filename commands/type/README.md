@@ -35,7 +35,7 @@ EOF instead of printing the zero padding.
 ## Verification
 
 PCE regressions against the OEM binaries (`base/`) run from the CDOS
-root; CCP/M uses `make check` (structural) only.
+root; CCP/M uses `make test` (structural) only.
 `make check-type` covers empty/unterminated files, embedded Ctrl-Z,
 record boundaries, passwords, paging/Ctrl-C and an unaligned 65537-byte DOS
 file.

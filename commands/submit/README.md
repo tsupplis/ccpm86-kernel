@@ -36,7 +36,7 @@ ON; the parent's setting remains its own.
 
 ## Build and checks
 
-Run `make -C commands/submit check` from the project root. It assembles SUBMIT
+Run `make -C commands/submit test` from the project root. It assembles SUBMIT
 with the normal toolchain and runs the resulting machine code under emu2 with
 synthetic BDOS file, parse and CLI services. NASM is used only for the temporary
 test driver. These tests cover line endings, trimming, blank/comment silence,

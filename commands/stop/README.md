@@ -10,12 +10,11 @@ A nonempty command tail displays the report and exits without prompting.
 Protected processes are excluded; the kernel can reject an abort request.
 This does not add the CDOS shell's separate STOP name window syntax.
 
-`make check` exercises the PL/M build with synthetic kernel structures and intercepted BDOS calls.
+`make test` exercises the PL/M build with synthetic kernel structures and intercepted BDOS calls.
 
-make check-live boots disposable CCP/M images, starts PIP on console 0,
+The same target boots disposable CCP/M images, starts PIP on console 0,
 selects it through STOP on console 1, verifies its removal and checks that
-console 0 returns to a working shell. The test retains diagnostic captures.
-Top-level shortcuts are make check-stop and make check-stop-live.
+console 0 returns to a working shell. The parent removes the private disks after testing.
 
 STOP is packaged on ccpmtools.img and ccpmmaint.img. Use B:STOP when
 the tools disk is mounted as drive B.

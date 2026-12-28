@@ -34,7 +34,8 @@ Bootable disks also contain STARTUP.0.
 
 The seven original images are 327,680 bytes; the three 1.44MB images
 are 1,474,560 bytes. `PIP.CMD` is PIP4 with the `3.1N` banner.
-Empty filesystems are generated on demand with `pack_floppy_320.py` and `mkfs.cpm`.
+Make prepares a blank template per geometry with `mkfs.cpm` and the
+[shared packaging tools](../tools/README.md#shared-floppy-packaging).
 The boot sources live in `commands/dskmaint`; media recipes consume their
 binaries directly. `media/boottrack.bin` is the generated 4,096-byte reference
 used by media checks and CHKCPMFS fixtures. It contains E5 fill, boot code at
@@ -58,9 +59,8 @@ system disks within 320 KB.
 | --- | --- |
 | Sources | Build commands, kernel components and all ten RSPs; run GENCCPM |
 | Boot | Assemble the boot sector and loader; build and verify the complete 4 KB track |
-| Reference check | Require rebuilt SYSDISK and frozen DSKMORG to match their originals byte-for-byte; run dual-OS DFORM checks |
 | Help | Compile `HELP.DAT` into indexed `HELP.HLP` |
-| Filesystem | Generate 320K with `pack_floppy_320.py`, or 1.44MB with `mkfs.cpm`; install the source-built boot code |
+| Filesystem | Format with `mkfs.cpm` and install the source-built boot code |
 | Populate | Untwist → cpmtools format `ccpm86-320` → twist back |
 | Verify | Extract and compare every packaged file; compare boot tracks with the source-built track and verify sizes |
 
@@ -73,10 +73,8 @@ Never use cpmtools directly on a physical 320 KB image: head 1 has reversed cyli
 
 | Command | Action |
 | --- | --- |
-| `make test` / `make check` | Launch PCE |
-| `./ccpm86 vga` | Launch the PCE VGA configuration |
-| `make check-media` | Verify all ten distributions and their payloads |
-| `make check-pce` | Boot all three system disks; exercise consoles, HELP, SDIR, SYSDISK, SETDEF, DREDIX and windows |
+| `./ccpm86 vga` | Launch an interactive PCE VGA session |
+| `make test` | Verify all ten disk payloads and boot three private disk copies for console, HELP, SDIR, SYSDISK, SETDEF, DREDIX and window tests |
 
 For WINDOW and WMENU, mount `ccpmtools.img` in B: and run `B:WINDOW VIEW`
 or `B:WMENU`. DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT and INITDIR are on the separate bootable maintenance

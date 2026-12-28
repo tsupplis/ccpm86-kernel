@@ -1,5 +1,5 @@
 # SYSDISK — local command build.
-# all builds the declared tools; check validates them; clean removes generated files.
+# all builds sysdisk.cmd.
 
 CMDINFO=cmdinfo
 ASM86=cpm86_asm86
@@ -7,7 +7,7 @@ GENCMD=cpm86_gencmd
 
 TOOLS=sysdisk.cmd
 
-.PHONY: all check clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 all: $(TOOLS)
 
@@ -15,7 +15,12 @@ sysdisk.cmd: sysdisk.h86 Makefile
 	$(GENCMD) $<
 	$(CMDINFO) $@
 
-check: sysdisk.cmd
+test: all tests/groups.txt
+	@set -e; for file in $(TOOLS); do \
+	    echo "Checking $$file"; \
+	    report=$$($(CMDINFO) "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
 
 %.h86: %.a86 Makefile
 	$(ASM86) $<

@@ -4,9 +4,9 @@ GENCMD=cpm86_gencmd
 RASM86=pcdev_rasm86
 LINK86=pcdev_linkcmd
 INTEL_PLM86=intel_plm86
-PYTHON=python3
+PYTHON=python3 -B
 
-.PHONY: all check check-plm check-live clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 
 all: stop.cmd
@@ -32,14 +32,29 @@ stop.cmd: scd3.obj stop.obj Makefile
 	@! grep -qiE 'undefined|unresolved|error|unable|cannot|invalid|fatal' stop-link.log
 	@test -s $@
 
-check: all check-plm
-
-check-plm: stop.cmd test/stopcheck.asm test/stop_check.py
-	$(PYTHON) test/stop_check.py stop.cmd
-
-check-live: stop.cmd test/live.py
-	$(PYTHON) test/live.py
+# Keep temporary files and interpreter caches out of the source tree.
+KERNEL_DISKS ?= ../../kernel/tests/work
+PIP ?= ../pip/pip4.cmd
+ORDER ?= ../../tools/pack_floppy_order.py
+DISKDEFS ?= ../../media/diskdefs
+test: all tests/stopcheck.asm tests/test_stop_check.py tests/test_live.py \
+      $(KERNEL_DISKS)/pc.img $(KERNEL_DISKS)/blank.raw $(PIP) $(ORDER) $(DISKDEFS)
+	@set -e; trap '$(RM) -r tests/work' EXIT; \
+	mkdir -p tests/work; \
+	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
+	$(PYTHON) tests/test_stop_check.py stop.cmd; \
+	cp $(DISKDEFS) tests/work/diskdefs; \
+	$(PYTHON) $(ORDER) untwist $(KERNEL_DISKS)/pc.img tests/work/system.raw; \
+	(cd tests/work && cpmcp -f ccpm86-320 system.raw $(abspath $(PIP)) 0:PIP.CMD); \
+	$(PYTHON) $(ORDER) twist tests/work/system.raw tests/work/system.img; \
+	cp $(KERNEL_DISKS)/blank.raw tests/work/tools.raw; \
+	(cd tests/work && cpmcp -f ccpm86-320 tools.raw ../../stop.cmd 0:STOP.CMD); \
+	(cd tests/work && cpmcp -f ccpm86-320 tools.raw 0:STOP.CMD installed.cmd); \
+	cmp stop.cmd tests/work/installed.cmd; \
+	$(PYTHON) $(ORDER) twist tests/work/tools.raw tests/work/tools.img; \
+	$(PYTHON) tests/test_live.py
 
 clean:
+	$(RM) -r tests/work
 	$(RM) stop.cmd stop.obj stop.log stop.lst stop.lin stop.sym stop-link.log
 	$(RM) scd3.obj scd3.log

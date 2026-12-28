@@ -3,7 +3,7 @@ FORMAT = ccpm86-320
 TWIST = $(PYTHON) ../tools/pack_floppy_order.py
 CPMCP = cpmcp -f $(FORMAT)
 
-.PHONY: all test check check-media check-pce clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:
 SMALL_IMAGES = ccpm86.img ccpmtools.img ccpmext.img ccpmdev.img ccpmmaint.img ccpmnative.img ccpmdos.img
 LARGE_IMAGES = ccpm86-1440.img ccpmnative-1440.img ccpmdev-1440.img
@@ -41,7 +41,7 @@ TOOLS_COMMANDS = $(RUNZ80) $(PC_TOOLS) ../commands/stop/stop.cmd ../commands/asm
     $(WINDOW_COMMANDS) $(WINDOW_SAMPLES)
 
 # Extension disk: console redirection, DREDIX, FM and system status.
-EXT_COMMANDS = ../commands/putget/put.cmd ../commands/putget/get.cmd \
+EXT_COMMANDS = ../commands/dir/dir.cmd ../commands/putget/put.cmd ../commands/putget/get.cmd \
     ../commands/putget/rdr.cmd ../commands/dredix/dredix.cmd \
     ../commands/dredix/help.edx ../commands/dredix/lsn.edx ../commands/fm/fm.cmd \
     ../commands/systat/systat.cmd
@@ -63,32 +63,43 @@ DOS_COMMANDS = ../dev/exe2bin.exe \
 # Commands and kernel are built by the top-level Makefile.
 # This Makefile packages their outputs.
 
-# DSKMAINT owns boot source assembly; media owns reserved-track construction.
+# Approved exception B15. Media may invoke DSKMAINT to refresh its
+# bootsect.bin and loader.bin. Media owns the assembled boot track.
 ../commands/dskmaint/bootsect.bin: ../commands/dskmaint/bootsect.a86 ../commands/dskmaint/Makefile
 	$(MAKE) -C ../commands/dskmaint bootsect.bin
 
 ../commands/dskmaint/loader.bin: ../commands/dskmaint/loader.a86 ../commands/dskmaint/Makefile
 	$(MAKE) -C ../commands/dskmaint loader.bin
 
-boottrack.bin: ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin Makefile
-	@test "$$(wc -c < ../commands/dskmaint/bootsect.bin)" -eq 147
-	@test "$$(wc -c < ../commands/dskmaint/loader.bin)" -le 1792
-	$(PYTHON) -c "import sys; sys.stdout.buffer.write(b'\xe5' * 4096)" > $@.tmp
-	dd if=../commands/dskmaint/bootsect.bin of=$@.tmp bs=1 seek=0 conv=notrunc 2>/dev/null
-	printf '\001' | dd of=$@.tmp bs=1 seek=511 conv=notrunc 2>/dev/null
-	dd if=../commands/dskmaint/loader.bin of=$@.tmp bs=1 seek=2304 conv=notrunc 2>/dev/null
-	mv $@.tmp $@
+# Format one empty image per geometry. Each disk recipe populates its own copy.
+BOOT = ../commands/dskmaint/bootsect.bin
+LOADER = ../commands/dskmaint/loader.bin
+PACK = $(PYTHON) -B ../tools/pack_media.py
+MEDIA_INPUTS = Makefile diskdefs ../tools/pack_media.py $(BOOT) $(LOADER)
+
+blank320.tmp: $(MEDIA_INPUTS) ../tools/pack_floppy_320.py
+	$(PACK) blank $@ --size 320
+	mkfs.cpm -f ccpm86-320 $@
+	$(PYTHON) -B ../tools/pack_floppy_320.py $@ --formatted --format ccpm86-320 \
+	    --boot $(BOOT) --loader $(LOADER) --label "CCPM86  31"
+
+blank1440.tmp: blank%.tmp: $(MEDIA_INPUTS)
+	$(PACK) blank $@ --size $*
+	mkfs.cpm -f cpm86-$* $@
+	$(PACK) install $@ --size $* --boot $(BOOT) --loader $(LOADER)
+
+boottrack.bin: $(BOOT) $(LOADER) ../tools/pack_media.py Makefile
+	test "$$(wc -c < $(BOOT))" -eq 147
+	$(PACK) track $@ --size 320 --boot $(BOOT) --loader $(LOADER)
 
 # On-demand empty physical fixture for existing tests.
-ccpm86base.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpm86base.img: blank320.tmp ../tools/pack_floppy_order.py Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(TWIST) twist $@.logical.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpm86.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpm86.img: blank320.tmp ../tools/pack_floppy_order.py startup.0 ../kernel/sysgen/ccpm.sys $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm.sys startup.0 $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmls -F -f $(FORMAT) $@.logical.tmp '0:*.*'
@@ -98,9 +109,8 @@ ccpm86.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../com
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmtools.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(TOOLS_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpmtools.img: blank320.tmp ../tools/pack_floppy_order.py $(TOOLS_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(CPMCP) $@.logical.tmp $(TOOLS_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmls -F -f $(FORMAT) $@.logical.tmp '0:*.*'
@@ -108,9 +118,8 @@ ccpmtools.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmext.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(EXT_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpmext.img: blank320.tmp ../tools/pack_floppy_order.py $(EXT_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(CPMCP) $@.logical.tmp $(EXT_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmls -F -f $(FORMAT) $@.logical.tmp '0:*.*'
@@ -118,18 +127,16 @@ ccpmext.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../co
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmdev.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(DEV_COMMANDS) Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpmdev.img: blank320.tmp ../tools/pack_floppy_order.py $(DEV_COMMANDS) Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(CPMCP) $@.logical.tmp $(DEV_COMMANDS) 0:
 	cpmls -F -f $(FORMAT) $@.logical.tmp '0:*.*'
 	$(TWIST) twist $@.logical.tmp $@.tmp
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmmaint.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm.sys $(MAINT_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpmmaint.img: blank320.tmp ../tools/pack_floppy_order.py startup.0 ../kernel/sysgen/ccpm.sys $(MAINT_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm.sys startup.0 $(MAINT_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmls -F -f $(FORMAT) $@.logical.tmp '0:*.*'
@@ -138,9 +145,8 @@ ccpmmaint.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../
 	$(RM) $@.logical.tmp
 
 # Alternative native TMP system, installed under the normal boot filename.
-ccpmnative.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs startup.0 ../kernel/sysgen/ccpm-native.sys $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpmnative.img: blank320.tmp ../tools/pack_floppy_order.py startup.0 ../kernel/sysgen/ccpm-native.sys $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) ../commands/pip/pip4.cmd Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(CPMCP) $@.logical.tmp ../kernel/sysgen/ccpm-native.sys 0:CCPM.SYS
 	$(CPMCP) $@.logical.tmp startup.0 $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS) 0:
 	$(CPMCP) $@.logical.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
@@ -150,17 +156,15 @@ ccpmnative.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ..
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmdos.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs $(DOS_COMMANDS) Makefile
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpmdos.img: blank320.tmp ../tools/pack_floppy_order.py $(DOS_COMMANDS) Makefile
+	cp blank320.tmp $@.logical.tmp
 	$(CPMCP) $@.logical.tmp $(DOS_COMMANDS) 0:
 	$(TWIST) twist $@.logical.tmp $@.tmp
 	mv $@.tmp $@
 	$(RM) $@.logical.tmp
 
-ccpmtest.img: ../tools/pack_floppy_320.py ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs
-	$(PYTHON) ../tools/pack_floppy_320.py $@.logical.tmp --format ccpm86-320 \
-	    --boot ../commands/dskmaint/bootsect.bin --loader ../commands/dskmaint/loader.bin --label "CCPM86  31"
+ccpmtest.img: blank320.tmp ../tools/pack_floppy_order.py
+	cp blank320.tmp $@.logical.tmp
 	$(TWIST) twist $@.logical.tmp $@
 	$(RM) $@.logical.tmp
 
@@ -175,7 +179,7 @@ LARGE_COMMANDS = ../commands/chset/chset.cmd ../commands/date/date.cmd ../comman
     ../commands/print/print.cmd ../commands/vcmode/vcmode.cmd ../commands/tod/tod.cmd \
     ../commands/era/eraq.cmd ../commands/chkcpmfs/chkcpmfs.cmd ../commands/window/window.cmd \
     ../commands/window/wmenu.cmd ../base/carddeck.sub ../base/clear.sub \
-    ../base/glass.sub ../base/wordproc.sub ../commands/putget/put.cmd \
+    ../base/glass.sub ../base/wordproc.sub ../commands/dir/dir.cmd ../commands/putget/put.cmd \
     ../commands/putget/get.cmd ../commands/putget/rdr.cmd ../commands/dredix/dredix.cmd \
     ../commands/dredix/help.edx ../commands/dredix/lsn.edx ../commands/fm/fm.cmd \
     ../commands/systat/systat.cmd ../commands/dskmaint/dskmaint.cmd ../commands/dform/dform.cmd \
@@ -188,12 +192,8 @@ LARGE_COMMANDS = ../commands/chset/chset.cmd ../commands/date/date.cmd ../comman
 LARGE_DOS_COMMANDS = ../dev/exe2bin.exe ../dev/mslib.exe ../dev/mslink.exe ../dev/msmasm.exe
 
 # Native 1.44MB physical images: libdsk maps head order; no 320K twist.
-ccpm86-1440.img: ../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMANDS) startup.0 ../commands/pip/pip4.cmd ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
-	$(PYTHON) -c "import sys; sys.stdout.buffer.write(b'\xe5' * 1474560)" > $@.tmp
-	mkfs.cpm -f cpm86-1440 $@.tmp
-	dd if=../commands/dskmaint/bootsect.bin of=$@.tmp bs=1 conv=notrunc 2>/dev/null
-	printf '\001\220' | dd of=$@.tmp bs=1 seek=510 conv=notrunc 2>/dev/null
-	dd if=../commands/dskmaint/loader.bin of=$@.tmp bs=1 seek=2304 conv=notrunc 2>/dev/null
+ccpm86-1440.img: ../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMANDS) startup.0 ../commands/pip/pip4.cmd blank1440.tmp Makefile
+	cp blank1440.tmp $@.tmp
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../kernel/sysgen/ccpm.sys 0:CCPM.SYS
 	cpmcp -T raw -f cpm86-1440 $@.tmp $(LARGE_COMMANDS) $(LARGE_DOS_COMMANDS) startup.0 0:
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
@@ -201,12 +201,8 @@ ccpm86-1440.img: ../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMAND
 	cpmls -T raw -F -f cpm86-1440 $@.tmp '0:*.*'
 	mv $@.tmp $@
 
-ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
-	$(PYTHON) -c "import sys; sys.stdout.buffer.write(b'\xe5' * 1474560)" > $@.tmp
-	mkfs.cpm -f cpm86-1440 $@.tmp
-	dd if=../commands/dskmaint/bootsect.bin of=$@.tmp bs=1 conv=notrunc 2>/dev/null
-	printf '\001\220' | dd of=$@.tmp bs=1 seek=510 conv=notrunc 2>/dev/null
-	dd if=../commands/dskmaint/loader.bin of=$@.tmp bs=1 seek=2304 conv=notrunc 2>/dev/null
+ccpmnative-1440.img: ../kernel/sysgen/ccpm-native.sys ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd blank1440.tmp Makefile
+	cp blank1440.tmp $@.tmp
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../kernel/sysgen/ccpm-native.sys 0:CCPM.SYS
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0 0:
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
@@ -224,87 +220,76 @@ DEV1440_COMMANDS = ../commands/ver/ver.cmd $(RUNZ80) ../dev/rasm86.cmd ../dev/li
     ../commands/hexcom/hexcom.cmd ../commands/genccpm/genccpm.cmd \
     ../commands/ed/ed.cmd ../commands/submit/submit.cmd
 
-ccpmdev-1440.img: $(DEV1440_COMMANDS) ../commands/pip/pip4.cmd ../commands/dskmaint/bootsect.bin ../commands/dskmaint/loader.bin diskdefs Makefile
-	$(PYTHON) -c "import sys; sys.stdout.buffer.write(b'\xe5' * 1474560)" > $@.tmp
-	mkfs.cpm -f cpm86-1440 $@.tmp
-	dd if=../commands/dskmaint/bootsect.bin of=$@.tmp bs=1 conv=notrunc 2>/dev/null
-	printf '\001\220' | dd of=$@.tmp bs=1 seek=510 conv=notrunc 2>/dev/null
-	dd if=../commands/dskmaint/loader.bin of=$@.tmp bs=1 seek=2304 conv=notrunc 2>/dev/null
+ccpmdev-1440.img: $(DEV1440_COMMANDS) ../commands/pip/pip4.cmd blank1440.tmp Makefile
+	cp blank1440.tmp $@.tmp
 	cpmcp -T raw -f cpm86-1440 $@.tmp $(DEV1440_COMMANDS) 0:
 	cpmcp -T raw -f cpm86-1440 $@.tmp ../commands/pip/pip4.cmd 0:PIP.CMD
 	cpmls -T raw -F -f cpm86-1440 $@.tmp '0:*.*'
 	mv $@.tmp $@
 
-.PHONY: check-large
-check-large: $(LARGE_IMAGES)
-	@set -e; for image in $(LARGE_IMAGES); do \
-	    $(PYTHON) -c "from pathlib import Path; b=Path('$$image').read_bytes(); boot=Path('../commands/dskmaint/bootsect.bin').read_bytes(); loader=Path('../commands/dskmaint/loader.bin').read_bytes(); assert len(b)==1474560 and b[:len(boot)]==boot and b[510:512]==bytes((1,144)) and b[2304:2304+len(loader)]==loader, '$$image: boot/size mismatch'"; \
+# CP/M 3 can preserve the byte count in the final 128-byte record. Check
+# the exact number of records and the permitted NUL / Ctrl-Z padding.
+test: all
+	mkdir -p tests/work
+	@set -e; trap '$(RM) -r tests/work' EXIT; \
+	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
+	for image in $(IMAGES); do \
+	    echo "Verifying $$image"; \
 	    case $$image in \
-	      ccpmdev-1440.img) sources='$(DEV1440_COMMANDS) ../commands/pip/pip4.cmd' ;; \
-	      ccpm86-1440.img) sources='../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
-	      ccpmnative-1440.img) sources='../kernel/sysgen/ccpm-native.sys ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0 ../commands/pip/pip4.cmd' ;; \
+	        ccpm86.img) sources='../kernel/sysgen/ccpm.sys startup.0 $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS)' ;; \
+	        ccpmtools.img) sources='$(TOOLS_COMMANDS)' ;; \
+	        ccpmext.img) sources='$(EXT_COMMANDS)' ;; \
+	        ccpmdev.img) sources='$(DEV_COMMANDS)' ;; \
+	        ccpmdos.img) sources='$(DOS_COMMANDS)' ;; \
+	        ccpmnative.img) sources='../kernel/sysgen/ccpm-native.sys startup.0 $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS)' ;; \
+	        ccpmmaint.img) sources='../kernel/sysgen/ccpm.sys startup.0 $(MAINT_COMMANDS)' ;; \
+	        ccpmdev-1440.img) sources='$(DEV1440_COMMANDS)' ;; \
+	        ccpm86-1440.img) sources='../kernel/sysgen/ccpm.sys $(LARGE_COMMANDS) $(LARGE_DOS_COMMANDS) startup.0' ;; \
+	        ccpmnative-1440.img) sources='../kernel/sysgen/ccpm-native.sys ../commands/ver/ver.cmd $(RUNZ80) $(LARGE_COMMANDS) startup.0' ;; \
+	        *) echo "No payload list for $$image"; exit 1 ;; \
+	    esac; \
+	    case $$image in \
+	        *-1440.img) \
+	            disk=$$image; opts='-T raw -f cpm86-1440'; \
+	            test "$$(wc -c < $$image)" -eq 1474560; \
+	            for part in bootsect loader; do \
+	                offset=0; if test "$$part" = loader; then offset=2304; fi; \
+	                src=../commands/dskmaint/$$part.bin; \
+	                dd if=$$image of=tests/work/part bs=1 skip=$$offset count=$$(wc -c < $$src | tr -d ' ') 2>/dev/null; \
+	                cmp $$src tests/work/part; \
+	            done; \
+	            dd if=$$image of=tests/work/mark bs=1 skip=510 count=2 2>/dev/null; \
+	            printf '\001\220' | cmp - tests/work/mark ;; \
+	        *) \
+	            disk=tests/work/disk.raw; opts='-f $(FORMAT)'; \
+	            test "$$(wc -c < $$image)" -eq 327680; \
+	            dd if=$$image of=tests/work/track bs=4096 count=1 2>/dev/null; \
+	            cmp tests/work/track boottrack.bin; \
+	            $(TWIST) untwist $$image $$disk ;; \
+	    esac; \
+	    case $$image in \
+	        ccpmdev.img|ccpmdos.img) ;; \
+	        *) sources="$$sources ../commands/pip/pip4.cmd" ;; \
 	    esac; \
 	    for source in $$sources; do \
 	        name=$${source##*/}; \
 	        case $$name in ccpm-native.sys) name=CCPM.SYS ;; pip4.cmd) name=PIP.CMD ;; esac; \
-	        cpmcp -T raw -f cpm86-1440 $$image 0:$$name $$image.file.tmp; \
-	        $(PYTHON) -c "from pathlib import Path; a=Path('$$source').read_bytes(); b=Path('$$image.file.tmp').read_bytes(); assert b[:len(a)]==a and all(c in (0,26) for c in b[len(a):]), '$$image: $$name differs'"; \
+	        cpmcp $$opts $$disk 0:$$name tests/work/file; \
+	        size=$$(wc -c < "$$source"); actual=$$(wc -c < tests/work/file); \
+	        test "$$actual" -eq "$$size" || test "$$actual" -eq $$(((size+127)/128*128)) || { echo "$$image: $$name has $$actual bytes for $$size bytes of input"; exit 1; }; \
+	        dd if=tests/work/file bs=$$((size+0)) count=1 2>/dev/null | cmp "$$source" -; \
+	        tail -c +$$((size+1)) tests/work/file | tr -d '\000\032' > tests/work/padding; \
+	        test ! -s tests/work/padding || { echo "$$image: bad padding on $$name"; exit 1; }; \
 	    done; \
-	    if test $$image = ccpmdev-1440.img; then \
-	        cpmls -T raw -f cpm86-1440 $$image > $$image.list.tmp; \
-	        $(PYTHON) -c "from pathlib import Path; names=Path('$$image.list.tmp').read_text().lower().split(); assert not set(names) & {'mbasic.cmd','mbasic.com','ccpm.sys'}, 'Unexpected MBASIC or kernel'"; \
-	        $(RM) $$image.list.tmp; \
-	    else \
-	        cpmls -T raw -A -f cpm86-1440 $$image 0:batch.cmd | grep -q '^....s.... batch.cmd$$'; \
-	    fi; \
-	    $(RM) $$image.file.tmp; \
-	    echo "$$image: every payload, boot code, marker, loader and size verified"; \
-	done
-
-# Check every packaged file, allowing only CP/M record padding after its bytes.
-check-media: all check-large
-	$(MAKE) -C ../commands/dskmaint check
-	$(MAKE) -C ../commands/disk check
-	@set -e; for image in $(SMALL_IMAGES); do \
-	    $(TWIST) untwist $$image $$image.verify.tmp; \
 	    case $$image in \
-	      ccpm86.img) sources='../kernel/sysgen/ccpm.sys startup.0 $(PC_SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS)' ;; \
-	      ccpmtools.img) sources='$(TOOLS_COMMANDS)' ;; \
-	      ccpmext.img) sources='$(EXT_COMMANDS)' ;; \
-	      ccpmdev.img) sources='$(DEV_COMMANDS)' ;; \
-	      ccpmdos.img) sources='$(DOS_COMMANDS)' ;; \
-	      ccpmnative.img) sources='../kernel/sysgen/ccpm-native.sys startup.0 $(SYSTEM_COMMANDS) $(BASE_SYSTEM_COMMANDS)' ;; \
-	      ccpmmaint.img) sources='../kernel/sysgen/ccpm.sys startup.0 $(MAINT_COMMANDS)' ;; \
+	        ccpm86*.img|ccpmnative*.img) cpmls $$opts -A $$disk 0:batch.cmd | grep -q '^....s.... batch.cmd$$' ;; \
+	        ccpmdev-1440.img) cpmls $$opts $$disk > tests/work/list; \
+	            if grep -Ei '(^|[[:space:]])(mbasic\.cmd|mbasic\.com|ccpm\.sys)$$' tests/work/list; then exit 1; fi ;; \
 	    esac; \
-	    case $$image in \
-	      ccpm86.img|ccpmnative.img) \
-	        cpmls -A -f $(FORMAT) $$image.verify.tmp 0:batch.cmd | grep -q '^....s.... batch.cmd$$' ;; \
-	    esac; \
-	    for source in $$sources; do \
-	      file=$$(basename $$source); \
-	      if test "$$file" = ccpm-native.sys; then file=ccpm.sys; fi; \
-	      $(CPMCP) $$image.verify.tmp 0:$$file $$image.file.tmp; \
-	      head -c "$$(wc -c < $$source)" $$image.file.tmp | cmp $$source -; \
-	      $(RM) $$image.file.tmp; \
-	    done; \
-	    if test $$image != ccpmdev.img && test $$image != ccpmdos.img; then \
-	      $(CPMCP) $$image.verify.tmp 0:PIP.CMD $$image.file.tmp; \
-	      cmp ../commands/pip/pip4.cmd $$image.file.tmp; \
-	    fi; \
-	    dd if=$$image of=$$image.boot.tmp bs=4096 count=1 2>/dev/null; \
-	    cmp $$image.boot.tmp boottrack.bin; \
-	    test "$$(wc -c < $$image)" -eq 327680; \
-	    $(RM) $$image.verify.tmp $$image.file.tmp $$image.boot.tmp; \
-	    echo "$$image: all payloads, boot track and size verified"; \
-	done
-
-check: test
-
-check-pce: check-media
-	$(PYTHON) ../tools/test_ccpm86_boot.py
-
-test: ccpm86.img ccpmtools.img
-	./ccpm86
+	done; \
+	$(PYTHON) -B ../tests/test_ccpm86_boot.py
 
 clean:
+	$(RM) -r tests/work
+	$(RM) blank320.tmp blank1440.tmp
 	$(RM) boottrack.bin boottrack.bin.tmp ccpm.sys ccpm86base.img $(IMAGES) ccpmtest.img *.img.*.tmp *.img.tmp

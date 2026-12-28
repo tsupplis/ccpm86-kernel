@@ -25,7 +25,7 @@ services and does not support `PRINT OFF`.
 
 ```sh
 make -C commands/print
-make -C commands/print check
+make -C commands/print test
 ```
 
 The active build uses Aztec C in the CP/M-86 small model. The BDOS adapter

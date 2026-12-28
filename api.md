@@ -588,7 +588,7 @@ These calls have the same behaviour and limits as the native services above.
 Mode 7Fh is rejected without changing modes on MDA, CGA, EGA and VGA.
 Selecting mode 07h or terminating the DOS program restores monochrome text,
 including its saved contents and BIOS mode/column values. Page one remains
-unsupported. `make check-hercules` covers native and DOS boot images.
+unsupported. `make test` covers native and DOS boot images.
 Programs requiring third-party Hercules BIOS extensions are not implicitly
 compatible with this project-specific interface.
 Register programming follows the [Hercules GB101 owner's manual](https://www.dosdays.co.uk/media/hercules/hgc/GB101_Owners-Manual_text.pdf).

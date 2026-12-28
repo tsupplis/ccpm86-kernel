@@ -18,8 +18,15 @@ pctmp.h86: pcguard.lib pcshell.lib pcerror.lib pchelp.lib pcsearch.lib pcdata.li
 %.h86: %.a86
 	$(ASM86) $<
 
+test: all tests/groups.txt
+	@set -e; for file in $(SNIPPETS); do \
+	    echo "Checking $$file"; \
+	    report=$$(cmdinfo "$$file"); \
+	    printf '%s\n' "$$report" | sed -n 's/.*TYPE(\([^)]*\)).*/\1/p' | diff tests/groups.txt -; \
+	done
+
 clean:
 	rm -f *.h86 *.sym *.lst *.rsp *.cmd
 
-.PHONY: all clean
+.PHONY: all test clean
 .DELETE_ON_ERROR:

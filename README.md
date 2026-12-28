@@ -216,7 +216,7 @@ memory and its load requirements.
 | `ccpm86.img` | Yes | PC-MODE/PCTMP kernel and core commands listed below |
 | `ccpmnative.img` | Yes | Native TMP kernel and the same core commands |
 | `ccpmtools.img` | No | ASM86, DDT86, GENCMD, GENCCPM, CHKCPMFS, WINDOW, WMENU, PRINT, VCMODE, STOP, ERAQ, TOD, PIP, REN, RUN80, RUNZ80, VER; CARDDECK, CLEAR, GLASS and WORDPROC SUB files |
-| `ccpmext.img` | No | FM, DREDIX with HELP.EDX and LSN.EDX, PUT, GET, RDR, SYSTAT, PIP |
+| `ccpmext.img` | No | FM, DREDIX with HELP.EDX and LSN.EDX, PUT, GET, RDR, DIR.CMD, SYSTAT, PIP |
 | `ccpmmaint.img` | Yes | PC-MODE/PCTMP kernel, DSKMAINT, DFORM, DCOPY, DCOMP, HDMAINT, INITDIR, CONFIG, FUNCTION, SETUP, STOP, TOD, PIP |
 | `ccpmdev.img` | No | RASM86, LINK86, LIB86, XREF86, SID86, CBAS86, CRUN86, PBASIC, MBASIC.CMD, ASM80, HEXCOM |
 | `ccpmdos.img` | No | MSMASM.EXE, MSLIB.EXE, MSLINK.EXE, EXE2BIN.EXE, MBASIC.COM |
@@ -260,7 +260,7 @@ DSKMAINT supports native 160K, 320K, 720K, 1200K and 1440K formatting, copy and 
 
 ## Commands
 
-Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources; SYSDISK: byte-identical CMD plus TMP built-in.
+Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources.
 
 | Tool | Purpose | Binary (`base/`) | Source (`commands/`) | BDOS 2.2 Compat. |
 | --- | --- | --- | --- | :---: |
@@ -304,7 +304,7 @@ Format: [cpm86-kernel](../cpm86-kernel/README.md). **3.1** = rebuildable sources
 | `stop` | List processes and request termination | — | Ported from the maintained CDOS reconstruction; standard CCP/M 3.1 services |  |
 | `submit` | Run batch command files | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `ver` | Report the OS, BDOS version, machine family, PC-MODE when active, and memory (largest allocatable block / conventional RAM, in KiB) | — | Standalone ASM86 command on both native boot disks and the PC-MODE companion disks |  |
-| `sysdisk` | Display or change the system drive; TMP built-in and standalone tool | — | TMP built-in + standalone `SYSDISK.CMD` recompiled from CCP/M-86 3.1 and adapted; byte-identical CMD reconstruction |  |
+| `sysdisk` | Display or change the system drive; TMP built-in and standalone tool | — | TMP built-in and standalone `SYSDISK.CMD` reconstructed from CCP/M-86 3.1 |  |
 | `systat` | Inspect processes and system resources | — | Recompiled from CCP/M-86 3.1 and adapted |  |
 | `tod` | Display or set date and time | — | Recompiled from MP/M-86 2.1 and adapted, Y2K patched |  |
 | `type` | Display a text file | — | Recompiled from CCP/M-86 3.1 and adapted |  |
