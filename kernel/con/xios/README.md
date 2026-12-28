@@ -27,8 +27,8 @@ Make stages sources and keeps assembler and linker logs under
 `kernel/con/.xios/<variant>/`. Each build publishes a CON, SYM and MAP.
 Run `make -C kernel/con test` to verify both variants against `abi.json`,
 decode the entry jumps and compare the published files with the linker outputs.
-The check writes file size, loaded size and assembler use factors to
-`result.json` in each variant directory.
+The check prints a JSON record with file size, loaded size and assembler
+use factors for each variant.
 
 SYS-DATA fields and fixed XIOS header offsets remain unchanged. Code and data
 share one loaded segment. HARD8087 prevents emulator substitution; the published

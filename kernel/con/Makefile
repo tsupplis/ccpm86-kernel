@@ -57,7 +57,7 @@ $(addprefix $(XIOS)/,$(MODULES)) $(addprefix $(NATIVE)/,$(MODULES)): Makefile
 # its header and entry jumps have fixed offsets in the single loaded group.
 .xios/%/linked.con .xios/%/linked.sym .xios/%/linked.map: \
 	.xios/%/core.obj .xios/%/console.obj .xios/%/devices.obj Makefile
-	cd $(@D) && $(RM) linked.con linked.sym linked.map result.json
+	cd $(@D) && $(RM) linked.con linked.sym linked.map
 	cd $(@D) && $(LINK86) 'linked.con=core,console,devices[cod[ori[0]],dat[ori[0],max[0]],locals,map,hard8087]' > link.log 2>&1
 	@! grep -iE '$(XIOS_ERRORS)' $(@D)/link.log
 	cd $(@D) && test -s linked.con && test -s linked.sym && test -s linked.map

@@ -1,10 +1,17 @@
 """Verify the published XIOS against the linker's files and the fixed ABI."""
+import argparse
 import json
 from pathlib import Path
 import re
-import sys
 
-con, sym, mapping = map(Path, sys.argv[1:])
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("con", type=Path)
+parser.add_argument("sym", type=Path)
+parser.add_argument("mapping", type=Path)
+parser.add_argument("--uart-buffers", action="store_true",
+                    help="check the two 1 KiB receive buffers in reclaimed INIT space")
+args = parser.parse_args()
+con, sym, mapping = args.con, args.sym, args.mapping
 work = Path(".xios") / con.stem
 
 
@@ -43,8 +50,15 @@ for slot, name in ((0xC00, "INIT"), (0xC03, "ENTRY")):
     require(code[slot] == 0xE9 and target == symbols.get(name),
             f"invalid jump to {name} at {slot:04X}h")
 
-# Preserve the diagnostic report for the checked build. Use factors are
-# RASM86 percentages per module, independent of the loaded byte length.
+# After startup CDOS reuses INIT for two 1 KiB UART input buffers.
+# The final symbol is inclusive. Neither buffer may extend past INIT.
+if args.uart_buffers:
+    for name, offset in (("AUXBUFIN0", 0), ("AUXBUFIN1", 1024), ("AUXTOPIN1", 2047)):
+        require(symbols.get(name) == symbols["INIT"] + offset, f"{sym}: misplaced {name}")
+    require(symbols.get("INITCODELEN", 0) >= 2048, f"{sym}: UART buffers exceed INIT")
+
+# Report to stdout so verification never writes into the linker directory.
+# RASM86 use factors are per module, independent of the loaded byte length.
 usage = {}
 for module in ("core", "console", "devices"):
     log = work / (module + ".log")
@@ -52,5 +66,5 @@ for module in ("core", "console", "devices"):
     require(match, f"{log}: missing use factor")
     usage[module] = int(match[1])
 report = dict(variant=con.stem, use_factor=usage, file_bytes=len(image), loaded_bytes=loaded)
-(work / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+print(json.dumps(report))
 print(f"PASS {con}: ABI, entry jumps, link outputs, {loaded} loaded bytes")
