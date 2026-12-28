@@ -20,7 +20,7 @@ KEYS={' ':'Space',':':'+Shift Semicolon -Shift','.':'Period','[':'LeftBracket',
       '(':'+Shift 9 -Shift',')':'+Shift 0 -Shift'}
 
 
-def check(slash_options):
+def check(slash_options, kernel, pce):
     folder=Path(tempfile.mkdtemp(prefix='dir-combinations-'))
     print('DIR diagnostics:',folder,flush=True)
     def run(*args):
@@ -28,11 +28,11 @@ def check(slash_options):
     try:
         shutil.copyfile(ROOT/'media/diskdefs',folder/'diskdefs')
         twist=str(ROOT/'tools/pack_floppy_order.py')
-        run('python3',twist,'untwist',str(KERNEL/'os.img'),'boot.logical')
+        run('python3',twist,'untwist',str(kernel/'os.img'),'boot.logical')
         for name in ('dir','sdir','type'):
             run('cpmcp','-f','ccpm86-320','boot.logical',str(ROOT/'commands'/name/(name+'.cmd')),'0:')
         run('python3',twist,'twist','boot.logical','os.img')
-        shutil.copyfile(KERNEL / 'blank.raw', folder / 'data.logical')
+        shutil.copyfile(kernel / 'blank.raw', folder / 'data.logical')
         data=bytearray((folder/'data.logical').read_bytes())
         data[4096:6144]=b'\xe5'*2048
         (folder/'data.logical').write_bytes(data)
@@ -44,7 +44,7 @@ def check(slash_options):
         (folder/'long.txt').write_bytes(b''.join(f'line {n:02}\r\n'.encode() for n in range(50))+b'\x1a')
         run('cpmcp','-f','ccpm86-320','data.logical','long.txt','0:LONG.TXT')
         run('python3',twist,'twist','data.logical','data.img')
-        shutil.copyfile(KERNEL / 'pce.cfg', folder / 'cfg')
+        shutil.copyfile(kernel / 'pce.cfg', folder / 'cfg')
         # command, must pause (None = either), selected filename prefix, error
         cases=[]
         for command in ('dir','dir.cmd'):
@@ -86,7 +86,7 @@ def check(slash_options):
             script.extend(['key +Ctrl c -Ctrl','c 2000000'])
         script.append('q')
         with (folder/'pce.log').open('wb') as log:
-            subprocess.run(['pce-ibmpc','-c','cfg','-t','null','-g','vga'],cwd=folder,
+            subprocess.run([pce,'-c','cfg','-t','null','-g','vga'],cwd=folder,
                            input=('\n'.join(script)+'\n').encode(),stdout=log,stderr=log,
                            check=True,timeout=300)
         for i,(text,pause,prefix,error) in enumerate(cases):
@@ -113,4 +113,7 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--slash-options', action='store_true',
                         help='exercise internal DIR with /L and slash options')
-    check(parser.parse_args().slash_options)
+    parser.add_argument("--pce", default="pce-ibmpc")
+    parser.add_argument("--kernel", type=Path, default=KERNEL)
+    args = parser.parse_args()
+    check(args.slash_options, args.kernel.resolve(), args.pce)

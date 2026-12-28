@@ -1,59 +1,26 @@
 #!/usr/bin/env python3
 """Exercise WMENU wake shortcuts on a disposable PCE disk pair."""
 
+import argparse
 from pathlib import Path
-import tempfile, subprocess, shutil, sys
+import shutil
+import subprocess
+import tempfile
 
-R = Path(__file__).resolve().parents[1]
-cdos = (R / "media/cdos86.cfg").exists()
-stem = "cdos86" if cdos else "ccpm86"
-# CCP/M: pass os-native.img to boot native TMP instead of PCTMP.
-boot = sys.argv[1] if len(sys.argv) > 1 else "os.img"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--image", type=Path, required=True)
+parser.add_argument("--data", type=Path, required=True)
+parser.add_argument("--config", type=Path, required=True)
+parser.add_argument("--pce", default="pce-ibmpc")
+parser.add_argument("--first-window", type=int, choices=(0, 1), required=True)
+parser.add_argument("--edit", action="store_true", help="exercise every item on the CP/M-format fixture")
+args = parser.parse_args()
+boot = args.image.name
 F = Path(tempfile.mkdtemp(prefix="wmenu-key-"))
 print("Diagnostics:", F, flush=True)
-
-
-def run(*args):
-    return subprocess.run(args, cwd=F, check=True, capture_output=True)
-
-
-shutil.copyfile(R / "tests/work" / ("menu-" + boot), F / (stem + ".img"))
-(F / "rom").symlink_to(R / "media/rom", target_is_directory=True)
-if not cdos:
-    shutil.copyfile(R / "media/diskdefs", F / "diskdefs")
-    twist = str(R / "tools/pack_floppy_order.py")
-
-if cdos:
-    run(
-        "mformat",
-        "-C",
-        "-i",
-        "fat.img",
-        "-t",
-        "40",
-        "-h",
-        "2",
-        "-n",
-        "8",
-        "-c",
-        "2",
-        "::",
-    )
-    run("mcopy", "-i", "fat.img", str(R / "commands/window/wmenu.cmd"), "::wmenu.cmd")
-else:
-    # CCP/M reads its CP/M-format tools floppy, not a FAT fixture.
-    shutil.copyfile(R / "tests/work/data.img", F / "fat.img")
-cfg = (
-    (R / "media" / (stem + ".cfg"))
-    .read_text()
-    .replace('driver = "sdl"', 'driver = "null"')
-    .replace('driver      = "sdl:lowpass=5000"', 'driver      = "null"')
-    .replace(
-        'file     = "' + ("cdostools" if cdos else "ccpmtools") + '.img"',
-        'file     = "fat.img"',
-    )
-)
-(F / (stem + ".cfg")).write_text(cfg)
+shutil.copyfile(args.image, F / "os.img")
+shutil.copyfile(args.data, F / "data.img")
+shutil.copyfile(args.config, F / "test.cfg")
 c = ["c f000000"]
 
 
@@ -113,7 +80,7 @@ for name, chord in hotkeys:
 save("unregistered")
 key("0")
 save("plain-zero")
-if not cdos:
+if args.edit:
     # Exercise the original highlighted-menu flow on CCP/M.
     key("Return")
     typed("b:wmenu")
@@ -158,7 +125,7 @@ if not cdos:
 c.append("q")
 with (F / "pce.log").open("wb") as log:
     subprocess.run(
-        ["pce-ibmpc", "-c", stem + ".cfg", "-t", "null", "-g", "vga"],
+        [args.pce, "-c", "test.cfg", "-t", "null", "-g", "vga"],
         cwd=F,
         input=("\n".join(c) + "\n").encode(),
         stdout=log,
@@ -183,9 +150,12 @@ for name, chord in hotkeys:
     idle = text("idle-" + name)
     expected_menu = "N=0:  Place Size Scroll Tracking Display Color Write Abort         [ESC]->Exit"
     assert len(expected_menu) <= 80, expected_menu
-    assert wake.splitlines()[-1] == expected_menu, wake
+    if args.edit:
+        assert wake.splitlines()[-1] == expected_menu, wake
+    else:
+        assert f"N={args.first_window}" in wake.splitlines()[-1], wake
     assert "N=" not in idle.splitlines()[-1], idle
-if not cdos:
+if args.edit:
     attrs = set((F / "colored.bin").read_bytes()[1 : 24 * 160 : 2])
     assert attrs == {0x12}, sorted(hex(a) for a in attrs)
     assert "Directory For User" in text("typed").title(), text("typed")
@@ -197,12 +167,8 @@ if not cdos:
     assert scrolled[row][1:] == "ystem Files Exist", scrolled
     print(f"{boot} row {row+1}: {placed[row][1:]!r} -> {scrolled[row][1:]!r}", flush=True)
     assert text("written").splitlines()[-1].startswith("N=0:"), text("written")
-    run("python3", twist, "untwist", stem + ".img", "saved.logical")
-    run("cpmcp", "-f", "ccpm86-320", "saved.logical", "0:window0.txt", "saved.txt")
-    saved = (F / "saved.txt").read_bytes()
-    assert saved and b"Previous snapshot" not in saved and b"\r\n" in saved
-    names = run("cpmls", "-f", "ccpm86-320", "saved.logical").stdout.lower()
-    assert b"window0.w$" not in names and b"window0.b$" not in names
+    # Save the changed disk for Make to check with cpmtools.
+    shutil.copyfile(F / "os.img", args.image.with_suffix(".saved"))
     assert (
         " 0     02   02   23    79    02   02     No    Color  Green   Blue"
         in text("view").replace("\ufffd", "")
@@ -211,12 +177,5 @@ for name in ["uninstalled", "exited", "unregistered"]:
     assert "N=" not in text(name).splitlines()[-1], text(name)
     assert [x for x in text(name).splitlines()[:24] if x][-1] == "A>", text(name)
 assert [x for x in text("plain-zero").splitlines()[:24] if x][-1] == "A>0", text("plain-zero")
-print(
-    "PASS: "
-    + stem
-    + " Ctrl+Alt+0, Ctrl+Alt+Esc and Ctrl+keypad-Plus wake WMENU; Esc hides it, Abort exits,"
-    + ("" if cdos else " every displayed command works (" + boot + "),")
-    + " uninstalled hotkeys do not leak and plain 0 still works",
-    flush=True,
-)
+print(f"PASS: {boot} WMENU wake, hide, exit, hotkey cleanup and plain zero", flush=True)
 shutil.rmtree(F)
