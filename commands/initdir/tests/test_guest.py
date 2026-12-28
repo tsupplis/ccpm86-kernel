@@ -10,10 +10,9 @@ class Pce:
     def __init__(self, config, boot, target, case, video):
         self.video = video
         folder = boot.parent
-        text = config.read_text().replace('"rom"', f'"{config.parent / "rom"}"')
-        text = text.replace(f'"{config.stem}.img"', f'"{boot.name}"')
-        text = text.replace(f'"{config.stem[:-2]}tools.img"', f'"{target.name}"')
-        text = text.replace('sdl:lowpass=5000', 'null')
+        text = config.read_text()
+        text = text.replace('"os.img"', f'"{boot.name}"')
+        text = text.replace('"data.img"', f'"{target.name}"')
         cfg = folder / 'test.cfg'
         cfg.write_text(text)
         self.process = subprocess.Popen(

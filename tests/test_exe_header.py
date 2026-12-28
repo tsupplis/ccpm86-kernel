@@ -32,7 +32,7 @@ def check(start):
             assert result.returncode==0,(args,result.stderr.decode(errors='replace'))
             return result
         twist=str(ROOT/'tools/pack_floppy_order.py')
-        shutil.copyfile(ROOT/'kernel/tests/work/pc.img',folder/(SYSTEM+'.img'))
+        shutil.copyfile(ROOT/'kernel/tests/work/os.img',folder/(SYSTEM+'.img'))
         logical=folder/'logical.img'
         if CDOS:
             run('python3',twist,'untwist',str(MEDIA/(SYSTEM+'base.img')),str(logical))

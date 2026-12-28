@@ -4,7 +4,8 @@ import shutil
 import subprocess
 import tempfile
 
-from test_check import check, BOOT, TARGET
+import sys
+from test_check import check, TARGET
 
 here = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as tmp:
@@ -20,4 +21,4 @@ with tempfile.TemporaryDirectory() as tmp:
     for source in ('backend.c','xios.asm','vector.asm'):
         build('-c', '-o', Path(source).stem+'.o', source)
     build('-o','backend.cmd','backend.o','ccpm.o','xios.o','vector.o')
-    check(BOOT, TARGET, work/'backend.cmd', 'backend', None)
+    check(Path(sys.argv[1]).resolve(), TARGET, work/'backend.cmd', 'backend', None)

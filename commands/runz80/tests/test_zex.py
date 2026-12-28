@@ -21,7 +21,7 @@ def exercise(work, pce, name, image, groups, timeout):
     from test_live import BOOT, COMMAND, CONFIG, DATA, Monitor, ROOT, run, write_config
 
     shutil.copy(BOOT, work / "boot.img")
-    shutil.copy(CONFIG.parent / "diskdefs", work)
+    shutil.copy(ROOT / "media/diskdefs", work)
     twist = ROOT / "tools/pack_floppy_order.py"
     run(work, sys.executable, twist, "untwist", DATA, "logical")
     run(work, "cpmcp", "-f", "ccpm86-320", "logical", "0:runz80.cmd", "runz80.cmd")

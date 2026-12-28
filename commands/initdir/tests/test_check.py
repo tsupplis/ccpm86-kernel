@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise a supplied CMD on disposable 320 KiB CCP/M images."""
+"""Exercise a supplied CMD on disposable 320 KiB kernel images."""
 import argparse
 from test_guest import Pce
 from test_records import protected_files
@@ -10,8 +10,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[3]
 MEDIA = ROOT / 'media'
-CONFIG = MEDIA / 'ccpm86.cfg'
-BOOT = ROOT / 'kernel/tests/work/pc.img'
+CONFIG = ROOT / 'kernel/tests/work/pce.cfg'
+BOOT = ROOT / 'kernel/tests/work/os.img'
 TARGET = ROOT / 'kernel/tests/work/blank.img'
 
 

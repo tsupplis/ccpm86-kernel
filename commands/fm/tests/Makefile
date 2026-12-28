@@ -8,8 +8,10 @@ SYMBOLS=$(patsubst ../%.c,work/%.nm,$(wildcard ../*.c))
 FM_CMD ?= ../fm.cmd
 FM_MEDIA ?= ../../../media
 FM_ORDER ?= ../../../tools/pack_floppy_order.py
-FM_TEST_BOOT ?= ../../../kernel/tests/work/pc.img
-BLANK ?= ../../../kernel/tests/work/blank.raw
+KERNEL ?= ../../../kernel/tests/work
+IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
+BANNER ?= ../../../tests/banner.txt
+BLANK ?= $(KERNEL)/blank.raw
 CPMCP=cpmcp -f ccpm86-320
 
 .PHONY: all test clean
@@ -49,11 +51,9 @@ work/%.nm: ../%.c $(wildcard ../*.h) Makefile | work
 	nm -g work/$*.o > $@
 
 # A is a private kernel copy. B contains only this FM and two data files.
-test: all
+test: all $(IMAGES) $(KERNEL)/pce.cfg $(BLANK) $(BANNER)
 	@set -e; for program in $(PROGRAMS); do echo "$$program"; ./$$program; done
 	python3 -B test_arch.py
-	@test -f "$(FM_TEST_BOOT)" -a -f "$(BLANK)" || { echo "Missing $(FM_TEST_BOOT) or $(BLANK). Build kernel first."; exit 1; }
-	cp "$(FM_TEST_BOOT)" work/boot.img
 	cp "$(BLANK)" work/data.raw
 	cp $(FM_MEDIA)/diskdefs work/
 	python3 -B test_fixtures.py
@@ -61,16 +61,20 @@ test: all
 	cd work && $(CPMCP) data.raw file.dat large.dat 0:
 	cd work && $(CPMCP) data.raw 0:FM.CMD loaded.cmd
 	cmp "$(FM_CMD)" work/loaded.cmd
-	python3 -B $(FM_ORDER) twist work/data.raw work/work.img
-	sed -e 's|"rom"|"$(abspath $(FM_MEDIA))/rom"|' -e 's/ccpm86.img/boot.img/' \
-	    -e 's/ccpmtools.img/work.img/' -e 's/sdl:lowpass=5000/null/' $(FM_MEDIA)/ccpm86.cfg > work/test.cfg
-	python3 -B test_check.py
-	python3 -B $(FM_ORDER) untwist work/work.img work/saved.raw
-	cd work && cpmls -f ccpm86-320 saved.raw > files.txt
-	tr '[:lower:]' '[:upper:]' < work/files.txt | tr -s '[:space:]' '\n' | diff files.txt -
-	cd work && $(CPMCP) saved.raw 0:NEW.DAT renamed.dat && cmp file.dat renamed.dat
-	cd work && $(CPMCP) saved.raw 4:FILE.DAT copied.dat && cmp file.dat copied.dat
-	cd work && $(CPMCP) saved.raw 0:LARGE.DAT saved.dat && cmp large.dat saved.dat
+	python3 -B $(FM_ORDER) twist work/data.raw work/seed.img
+	cp $(KERNEL)/pce.cfg work/test.cfg
+	@set -e; for image in $(IMAGES); do \
+	    echo "FM: $$image"; \
+	    cp "$$image" work/os.img; \
+	    cp work/seed.img work/data.img; \
+	    python3 -B test_check.py $(BANNER); \
+	    python3 -B $(FM_ORDER) untwist work/data.img work/saved.raw; \
+	    (cd work && cpmls -f ccpm86-320 saved.raw > files.txt); \
+	    tr '[:lower:]' '[:upper:]' < work/files.txt | tr -s '[:space:]' '\n' | diff files.txt -; \
+	    (cd work && $(CPMCP) saved.raw 0:NEW.DAT renamed.dat && cmp file.dat renamed.dat); \
+	    (cd work && $(CPMCP) saved.raw 4:FILE.DAT copied.dat && cmp file.dat copied.dat); \
+	    (cd work && $(CPMCP) saved.raw 0:LARGE.DAT saved.dat && cmp large.dat saved.dat); \
+	done
 	@echo "FM passed (18 host programs, dependency checks and PCE file operations)"
 
 clean:

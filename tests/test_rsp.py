@@ -117,7 +117,7 @@ def exercise(monitor, pcmode):
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='ccpm-rsp-') as tmp:
         second = fixtures(Path(tmp))
-        for name in ('native.img', 'pc.img'):
+        for name in ('os-native.img', 'os.img'):
             print(name, flush=True)
             with boot(Path(__file__).parent / 'work' / name, second) as monitor:
-                exercise(monitor, name == 'pc.img')
+                exercise(monitor, name == 'os.img')

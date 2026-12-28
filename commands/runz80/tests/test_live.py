@@ -24,7 +24,6 @@ def run(directory, *args, **kwargs):
 
 def write_config(directory, cpu, speed=None):
     config = CONFIG.read_text()
-    config = config.replace('"rom"', f'"{CONFIG.parent / "rom"}"')
     config, matched = re.subn(r'(\bcpu\s*\{\s*model\s*=\s*)"[^"]+"', rf'\g<1>"{cpu}"', config)
     if matched != 1:
         raise ValueError("Expected one CPU model in the PCE configuration")
@@ -111,7 +110,7 @@ def exercise(work, pce, prelim, assembler):
         finally:
             if proc.poll() is None:
                 proc.kill()
-    shutil.copy(CONFIG.parent / "diskdefs", work)
+    shutil.copy(ROOT / "media/diskdefs", work)
     twist = ROOT / "tools/pack_floppy_order.py"
     run(work, sys.executable, twist, "untwist", DATA, "logical")
     # Keep the shipped command in its directory entry. Reclaim space on

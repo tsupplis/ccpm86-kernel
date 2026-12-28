@@ -1,10 +1,11 @@
 """Drive one PCE instance using the private disks prepared by Make."""
 from pathlib import Path
 import re
+import sys
 from test_pce import PCE
 
 
-def run_guest(folder):
+def run_guest(folder, banner):
     with PCE(folder, ["pce-ibmpc", "-c", "test.cfg", "-t", "null", "-g", "vga"],
              timeout=120, step=0x100000) as vm:
         def keys(*values):
@@ -18,8 +19,8 @@ def run_guest(folder):
             vm.key("Return")
 
         screen = vm.wait("boot", ["A>"], timeout=40)
-        if not re.search(r"Concurrent CP/M-8(?:1)?6 3\.1", vm.text(screen)):
-            raise AssertionError("Expected the CCP/M-86 3.1 banner")
+        if not re.search(banner, vm.text(screen)):
+            raise AssertionError(f"Expected {banner!r} in {vm.text(screen)!r}")
         keys("B", "+Shift Semicolon -Shift", "Return")
         vm.wait("B prompt", ["B>"])
         keys("F", "M", "Return")
@@ -58,4 +59,4 @@ def run_guest(folder):
 
 
 if __name__ == "__main__":
-    run_guest(Path("work").resolve())
+    run_guest(Path("work").resolve(), Path(sys.argv[1]).read_text().strip())

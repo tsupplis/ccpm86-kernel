@@ -24,7 +24,7 @@ def check():
         folder = Path(td)
         logical, boot, target = (folder / name for name in ('logical.img', 'boot.img', 'target.img'))
         twist = str(ROOT / 'tools/pack_floppy_order.py')
-        run('python3', twist, 'untwist', str(ROOT / 'tests/work/pc.img'), str(logical))
+        run('python3', twist, 'untwist', str(ROOT / 'tests/work/os.img'), str(logical))
         run('cpmcp', '-f', 'ccpm86-320', str(logical), str(ROOT / 'commands/dir/dir.cmd'), '0:')
         run('python3', twist, 'twist', str(logical), str(boot))
         run('python3', twist, 'untwist', str(ROOT / 'kernel/tests/work/blank.img'), str(logical))

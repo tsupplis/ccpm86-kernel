@@ -27,7 +27,7 @@ def check():
         folder = Path(td)
         logical, boot, target = (folder / name for name in ('logical.img', 'ccpm86.img', 'ccpmtools.img'))
         video = folder / 'video.bin'
-        twist('untwist', ROOT / 'kernel/tests/work/pc.img', logical)
+        twist('untwist', ROOT / 'kernel/tests/work/os.img', logical)
         run('cpmcp', '-f', 'ccpm86-320', str(logical), str(Path(__file__).resolve().parents[1] / 'initdir.cmd'), '0:')
         twist('twist', logical, boot)
         logical.write_bytes((ROOT / 'kernel/tests/work/blank.raw').read_bytes())

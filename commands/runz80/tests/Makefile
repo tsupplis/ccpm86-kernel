@@ -1,6 +1,8 @@
 # CPU oracle and private disks for the production RUNZ80.
 CC=aztec43_acc
 KERNEL ?= ../../../kernel/tests/work
+IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
+BOOTS = $(addprefix work/,$(notdir $(IMAGES)))
 ASSETS ?= ../../../media
 ORDER ?= ../../../tools/pack_floppy_order.py
 HELP ?= ../../help/help.cmd
@@ -14,7 +16,7 @@ export PYTHONOPTIMIZE=0
 
 .PHONY: all test clean
 .DELETE_ON_ERROR:
-all: work/opcheck.cmd work/boot.img work/data.img
+all: work/opcheck.cmd $(BOOTS) work/data.img
 
 work:
 	mkdir -p work
@@ -28,10 +30,10 @@ work/opcheck.cmd: ../zcore.asm $(Z80_REF)/z80.c $(Z80_REF)/z80.h opcheck.c Makef
 	cd work && $(CC) -Ospeed -I. -o opcheck.cmd opcheck.c oracle.o step.o
 	cmdmod -t EXTRA -n 10000 -m 10000 $@ 2
 
-work/boot.img: $(KERNEL)/native.img $(HELP) $(HLP) $(ORDER) Makefile | work
-	python3 -B $(ORDER) untwist $< work/boot.raw
-	cd work && cpmcp -f ccpm86-320 boot.raw $(abspath $(HELP) $(HLP)) 0:
-	python3 -B $(ORDER) twist work/boot.raw $@
+$(BOOTS): work/%.img: $(KERNEL)/%.img $(HELP) $(HLP) $(ORDER) Makefile | work
+	python3 -B $(ORDER) untwist $< work/$*.raw
+	cd work && cpmcp -f ccpm86-320 $(basename $(@F)).raw $(abspath $(HELP) $(HLP)) 0:
+	python3 -B $(ORDER) twist work/$*.raw $@
 
 work/data.img: $(KERNEL)/blank.raw ../runz80.cmd $(ORDER) Makefile | work
 	cp $< work/data.raw
@@ -46,11 +48,15 @@ work/zexvec.cmd: zexvec.c ../guest.h ../zcore.o Makefile | work
 	cmdmod -t EXTRA -n 10000 -m 10000 $@ 2
 endif
 
-test: all
+test: all $(KERNEL)/pce.cfg ../../../tests/help.txt
 	cmdinfo ../runz80.cmd
 	cd work && emu2 -c 8088 opcheck.cmd > cpu.txt
 	tr -d '\r' < work/cpu.txt | grep -Fx '12896 instruction cases, 0 differences'
-	python3 -B test_live.py --pce "$(PCE)" $(TEST_ARGS)
+	@set -e; for image in $(BOOTS); do \
+	    echo "RUNZ80: $$image"; \
+	    cp "$$image" work/boot.img; \
+	    python3 -B test_live.py --pce "$(PCE)" $(TEST_ARGS); \
+	done
 ifeq ($(ZEX),vectors)
 	python3 -B test_zex.py zexdoc zex/zexdoc.cim --vectors work/zexvec.cmd
 	python3 -B test_zex.py zexall zex/zexall.cim --vectors work/zexvec.cmd

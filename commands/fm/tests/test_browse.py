@@ -7,7 +7,7 @@ from datetime import datetime
 R = Path(__file__).resolve().parents[3]
 F = Path(tempfile.mkdtemp(prefix="fm-user-"))
 # A saved pristine fixture can isolate this run from concurrent media rebuilds.
-boot_image = Path(os.environ.get("FM_TEST_BOOT", str(R / "media/cdos86.img")))
+boot_image = Path(os.environ.get("FM_TEST_BOOT", str(R / "kernel/tests/work/os.img")))
 shutil.copyfile(boot_image, F / "cdos86.img")
 subprocess.run(
     [

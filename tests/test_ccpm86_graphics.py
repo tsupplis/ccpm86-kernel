@@ -18,7 +18,7 @@ def check():
     folder=Path(tempfile.mkdtemp(prefix=SYSTEM+'-graphics-'))
     print('Diagnostics:',folder,flush=True)
     def run(*args):return subprocess.run(args,cwd=folder,capture_output=True,check=True)
-    boot='native.img' if fixture in ('text40native','hercules') else 'pc.img'
+    boot='os-native.img' if fixture in ('text40native','hercules') else 'os.img'
     extension='cmd' if fixture in ('text40native','hercules') else 'com'
     shutil.copyfile(ROOT/'kernel/tests/work'/boot,folder/(SYSTEM+'.img'))
     shutil.copyfile(ROOT/'media/diskdefs',folder/'diskdefs')

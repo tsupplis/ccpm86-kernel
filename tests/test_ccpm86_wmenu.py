@@ -7,8 +7,8 @@ import tempfile, subprocess, shutil, sys
 R = Path(__file__).resolve().parents[1]
 cdos = (R / "media/cdos86.cfg").exists()
 stem = "cdos86" if cdos else "ccpm86"
-# CCP/M: pass native.img to boot native TMP instead of PCTMP.
-boot = sys.argv[1] if len(sys.argv) > 1 else "pc.img"
+# CCP/M: pass os-native.img to boot native TMP instead of PCTMP.
+boot = sys.argv[1] if len(sys.argv) > 1 else "os.img"
 F = Path(tempfile.mkdtemp(prefix="wmenu-key-"))
 print("Diagnostics:", F, flush=True)
 

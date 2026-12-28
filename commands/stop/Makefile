@@ -38,13 +38,13 @@ PIP ?= ../pip/pip4.cmd
 ORDER ?= ../../tools/pack_floppy_order.py
 DISKDEFS ?= ../../media/diskdefs
 test: all tests/stopcheck.asm tests/test_stop_check.py tests/test_live.py \
-      $(KERNEL_DISKS)/pc.img $(KERNEL_DISKS)/blank.raw $(PIP) $(ORDER) $(DISKDEFS)
+      $(KERNEL_DISKS)/os.img $(KERNEL_DISKS)/blank.raw $(PIP) $(ORDER) $(DISKDEFS)
 	@set -e; trap '$(RM) -r tests/work' EXIT; \
 	mkdir -p tests/work; \
 	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
 	$(PYTHON) tests/test_stop_check.py stop.cmd; \
 	cp $(DISKDEFS) tests/work/diskdefs; \
-	$(PYTHON) $(ORDER) untwist $(KERNEL_DISKS)/pc.img tests/work/system.raw; \
+	$(PYTHON) $(ORDER) untwist $(KERNEL_DISKS)/os.img tests/work/system.raw; \
 	(cd tests/work && cpmcp -f ccpm86-320 system.raw $(abspath $(PIP)) 0:PIP.CMD); \
 	$(PYTHON) $(ORDER) twist tests/work/system.raw tests/work/system.img; \
 	cp $(KERNEL_DISKS)/blank.raw tests/work/tools.raw; \

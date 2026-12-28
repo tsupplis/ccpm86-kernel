@@ -11,16 +11,16 @@ export PYTHONOPTIMIZE=0
 
 .PHONY: all test clean
 .DELETE_ON_ERROR:
-all: work/pc.img work/native.img work/data.img work/menu-pc.img work/menu-native.img work/con.img
+all: work/os.img work/os-native.img work/data.img work/menu-os.img work/menu-os-native.img work/con.img
 
 # TYPE and SDIR are used by paging. DIR is installed in its private copy.
-work/pc.img: $(KERNEL)/pc.img $(COMMANDS)/type/type.cmd $(COMMANDS)/sdir/sdir.cmd $(ORDER) Makefile
+work/os.img: $(KERNEL)/os.img $(COMMANDS)/type/type.cmd $(COMMANDS)/sdir/sdir.cmd $(ORDER) Makefile
 	mkdir -p work
-	$(PYTHON) $(ORDER) untwist $< work/pc.raw
-	cd $(ASSETS) && cpmcp -f ccpm86-320 $(CURDIR)/work/pc.raw $(abspath $(filter %.cmd,$^)) 0:
-	$(PYTHON) $(ORDER) twist work/pc.raw $@
+	$(PYTHON) $(ORDER) untwist $< work/os.raw
+	cd $(ASSETS) && cpmcp -f ccpm86-320 $(CURDIR)/work/os.raw $(abspath $(filter %.cmd,$^)) 0:
+	$(PYTHON) $(ORDER) twist work/os.raw $@
 
-work/native.img: $(KERNEL)/native.img
+work/os-native.img: $(KERNEL)/os-native.img
 	mkdir -p work
 	cp $< $@
 
@@ -70,7 +70,7 @@ test: all
 	$(PYTHON) test_rsp.py
 	$(PYTHON) test_paging.py
 	$(PYTHON) test_ccpm86_wmenu.py
-	$(PYTHON) test_ccpm86_wmenu.py native.img
+	$(PYTHON) test_ccpm86_wmenu.py os-native.img
 	$(PYTHON) test_exe_header.py
 	$(PYTHON) test_ccpm86_disk_commands_live.py
 	$(PYTHON) test_option_combinations.py

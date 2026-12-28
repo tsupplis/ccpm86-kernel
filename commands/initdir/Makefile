@@ -15,15 +15,20 @@ initdir.cmd: $(OBJECTS)
 %.o: %.asm Makefile
 	$(CC) -target=cpm86 -c -o $@ $<
 
-# Keep temporary files and interpreter caches out of the source tree.
-test: all
+KERNEL ?= ../../kernel/tests/work
+IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
+
+test: all $(IMAGES) $(KERNEL)/blank.img $(KERNEL)/pce.cfg
 	mkdir -p tests/work
 	@set -e; trap '$(RM) -r tests/work' EXIT; \
 	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
 	python3 -B tests/test_fault.py; \
 	python3 -B tests/test_layout.py; \
-	python3 -B tests/test_backend.py; \
-	python3 -B tests/test_check.py
+	for image in $(IMAGES); do \
+	    echo "INITDIR: $$image"; \
+	    python3 -B tests/test_backend.py "$$image"; \
+	    python3 -B tests/test_check.py --boot "$$image"; \
+	done
 
 clean:
 	$(RM) -r tests/work

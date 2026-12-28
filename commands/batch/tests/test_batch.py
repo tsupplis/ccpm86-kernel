@@ -21,7 +21,7 @@ def run(*a):
 shutil.copyfile(R / "media/diskdefs", F / "diskdefs")
 (F / "rom").symlink_to(R / "media/rom", target_is_directory=True)
 twist = str(R / "tools/pack_floppy_order.py")
-run("python3", twist, "untwist", str(R / "kernel/tests/work/pc.img"), "a.logical")
+run("python3", twist, "untwist", str(R / "kernel/tests/work/os.img"), "a.logical")
 
 run(
     "cpmcp",

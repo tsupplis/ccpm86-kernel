@@ -19,7 +19,7 @@ def fixture(work, name, source):
 def prepare(work, application, pcmode):
     shutil.copy(MEDIA / "diskdefs", work)
     twist = ROOT / "tools/pack_floppy_order.py"
-    kernel = DISKS / ("pc.img" if pcmode else "native.img")
+    kernel = DISKS / ("os.img" if pcmode else "os-native.img")
     run(work, "python3", twist, "untwist", kernel, "boot.raw")
     # TMP loads RUN80 from A:. The PC-MODE tests explicitly use B:RUN80.
     run(work, "cpmcp", "-f", "ccpm86-320", "boot.raw", ROOT / "commands/setdef/setdef.cmd", "0:")

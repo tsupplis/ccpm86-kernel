@@ -29,8 +29,8 @@ else:
     run('cpmcp','-f',fmt,'logical.img',str(ROOT/'cpm.sys'),'0:CPM.SYS')
 for tool in ['dcopy','dcomp']:
     run('cpmcp','-f',fmt,'logical.img',str(ROOT/f'commands/disk/{tool}.cmd'),'0:')
-run('python3',str(ROOT/'tools/pack_floppy_order.py'),'twist','logical.img','native.img')
-b=(F/'native.img').read_bytes();assert len(b)==327680
+run('python3',str(ROOT/'tools/pack_floppy_order.py'),'twist','logical.img','os-native.img')
+b=(F/'os-native.img').read_bytes();assert len(b)==327680
 expanded=b''.join(b[i*4096:(i+1)*4096]+bytes([0xa0+i%48])*512 for i in range(80))
 (F/'source.img').write_bytes(expanded if sectors==9 else b)
 (F/'target.img').write_bytes(bytes([0xe5])*(40*2*sectors*512))

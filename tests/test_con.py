@@ -62,5 +62,5 @@ def check(name, second):
 
 if __name__ == '__main__':
     second = Path(__file__).parent / 'work/con.img'
-    for image in ('native.img', 'pc.img'):
+    for image in ('os-native.img', 'os.img'):
         check(image, second)

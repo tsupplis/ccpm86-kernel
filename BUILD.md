@@ -97,7 +97,7 @@ The kernel and release builds use the same boot stages and `media/diskdefs`.
 They assemble their disks independently. The kernel writes the 320 KiB
 logical template `blank.raw` and its physical copy `blank.img` under
 `kernel/tests/work/`. It installs one system per copy and converts the
-result to physical sector order as `pc.img` or `native.img`.
+result to physical sector order as `os.img` or `os-native.img`.
 
 The media build populates its own 320 KiB and 1,440 KiB templates using the
 payload lists in [media/Makefile](media/Makefile). Production commands,

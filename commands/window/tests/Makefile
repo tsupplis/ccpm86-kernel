@@ -1,4 +1,6 @@
 KERNEL ?= ../../../kernel/tests/work
+IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
+CASES = ../../../tests/test_window.py $(wildcard ../../../tests/test_window_color.py)
 ORDER ?= ../../../tools/pack_floppy_order.py
 HOSTCC=cc
 CC=aztec43_acc
@@ -18,7 +20,7 @@ work/livetest.o: livetest.c ../win.h Makefile
 work/livetest.cmd: work/livetest.o $(OBJECTS)
 	cd .. && $(CC) -target=cpm86 -Wl,-S800 -Wl,-X80 -o tests/$@ tests/$< $(notdir $(OBJECTS))
 
-test: all
+test: all $(IMAGES) $(CASES)
 	cmdinfo ../window.cmd
 	cmdinfo ../wmenu.cmd
 	cmdinfo work/livetest.cmd
@@ -27,7 +29,11 @@ test: all
 	cp ../../../media/diskdefs work/
 	cd work && cpmcp -f ccpm86-320 guest.raw livetest.cmd 0:
 	python3 -B $(ORDER) twist work/guest.raw work/guest.img
-	TMPDIR="$(CURDIR)/work" PYTHONPATH=../../../tests python3 -B test_glass.py $(KERNEL)/pc.img
+	@set -e; export TMPDIR="$(CURDIR)/work" PYTHONOPTIMIZE=0; \
+	for image in $(IMAGES); do \
+	    echo "WINDOW: $$image"; \
+	    for script in $(CASES); do python3 -B "$$script" "$$image"; done; \
+	done
 
 clean:
 	$(RM) -r work
