@@ -1,4 +1,4 @@
-; Native TMP hardware test. No BDOS calls between the two messages.
+; 8080 preemption test. No BDOS calls between the two messages.
 ; Keep BC and DE live through timer interrupts and a second console's work.
         org     100h
         lxi     d,started

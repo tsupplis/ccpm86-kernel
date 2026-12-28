@@ -1,4 +1,4 @@
-; Check the CP/M-80 base page on both direct and chained launch.
+; Check the CP/M-80 base page on RUN80 or chained launch.
         org     100h
         lxi     h,005ch
         lxi     d,first

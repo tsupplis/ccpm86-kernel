@@ -1,5 +1,6 @@
 # Cross-component cases. Only the media suite boots the release images.
-PYTHON=python3 -B
+PCE ?= pce-ibmpc
+PYTHON = python3 -B
 KERNEL ?= ../kernel/tests/work
 COMMANDS ?= ../commands
 ASSETS ?= ../media
@@ -62,7 +63,18 @@ work/con.img: $(KERNEL)/blank.raw work/t.cmd work/field.cmd $(ORDER) Makefile
 	cd $(ASSETS) && cpmcp -f ccpm86-320 $(CURDIR)/work/con.raw $(abspath $(filter %.cmd,$^)) 0:
 	$(PYTHON) $(ORDER) twist work/con.raw $@
 
-test: all
+# RUN80 uses the unmodified kernels. The diagnostic 816 build stays separate.
+RUN80_GUEST = 816/test_816_native.py
+RUN80_INPUTS = 816/test_816.py $(COMMANDS)/setdef/setdef.cmd $(COMMANDS)/date/date.cmd \
+    ../kernel/sysgen/ccpm.sys ../kernel/sysgen/ccpm-native.sys ../kernel/con/rtm.sym \
+    ../kernel/con/xios.sym ../kernel/con/xiosnat.sym ../kernel/con/sup.sym ../kernel/con/supnat.sym
+
+.PHONY: FORCE
+FORCE:
+
+include 816/run80.mk
+
+test: all work/processors.ok
 	$(PYTHON) test_disk_xios_unit.py
 	$(PYTHON) test_graphics_unit.py ccpm86
 	$(PYTHON) test_hd_capacity.py

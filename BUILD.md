@@ -121,6 +121,16 @@ They use only those two names. The project supplies expected guest text in
 same image selection. BATCH exercises PC-MODE. DSKMAINT prepares disposable
 disks in each geometry from the corresponding system file.
 
+Root `make test` runs RUN80 on 8088, V20 and V30 with both `os.img` and
+`os-native.img`. The [816 rules](tests/816/run80.mk) select the six cases.
+The [PCE runner](tests/816/test_pce.py) uses the kernel's `pce.cfg` and a
+private disk pair under `tests/work/` for each case. The 8088 checks the
+unsupported-CPU diagnostic. The NEC processors execute 8080 programs.
+The [guest checks](tests/816/test_816_native.py) use the built RUN80,
+SETDEF and DATE commands and the kernel symbol files. The optional
+instrumented kernel and physical disk preparation are described in the
+[816 notes](tests/816/README.md).
+
 | Target | Scope and prerequisites |
 | --- | --- |
 | `make -C kernel test` | Builds the kernel from prepared command inputs and checks CON, the three RSP directories, SYSGEN and disk sizes. |

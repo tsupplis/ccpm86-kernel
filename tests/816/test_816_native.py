@@ -1,13 +1,12 @@
 """Exercise CP/M-80 and personality-specific lookup on private CCP/M images."""
 import argparse
-import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import tempfile
 
-from test_816 import DISKS, WORK, HERE, MEDIA, ROOT, Monitor, assemble, make_guest, run, switch_console, write_config
+from test_816 import DISKS, WORK, HERE, MEDIA, ROOT, Monitor, assemble, make_guest, run, switch_console
+from test_pce import session
 
 
 def fixture(work, name, source):
@@ -16,17 +15,16 @@ def fixture(work, name, source):
     run(work, "hexcom", name + ".hex")
 
 
-def prepare(work, application, pcmode):
+def prepare(work, application, pcmode, kernel, image):
     shutil.copy(MEDIA / "diskdefs", work)
     twist = ROOT / "tools/pack_floppy_order.py"
-    kernel = DISKS / ("os.img" if pcmode else "os-native.img")
-    run(work, "python3", twist, "untwist", kernel, "boot.raw")
+    run(work, "python3", twist, "untwist", image, "boot.raw")
     # TMP loads RUN80 from A:. The PC-MODE tests explicitly use B:RUN80.
     run(work, "cpmcp", "-f", "ccpm86-320", "boot.raw", ROOT / "commands/setdef/setdef.cmd", "0:")
     if not pcmode:
         run(work, "cpmcp", "-f", "ccpm86-320", "boot.raw", ROOT / "commands/run80/run80.cmd", "0:")
-    run(work, "python3", twist, "twist", "boot.raw", "ccpm86.img")
-    shutil.copyfile(DISKS / "blank.raw", work / "logical")
+    run(work, "python3", twist, "twist", "boot.raw", "os.img")
+    shutil.copyfile(kernel / "blank.raw", work / "logical")
     if pcmode:
         run(work, "cpmcp", "-f", "ccpm86-320", "logical", ROOT / "commands/run80/run80.cmd", "0:")
         # DOS int 21h/09 prints DS:0109h, then DOS 1.x INT 20h exits.
@@ -69,7 +67,7 @@ def prepare(work, application, pcmode):
         run(work, "cpmchattr", "-f", "ccpm86-320", "logical", "s", "0:public.com")
         (work / "input.dat").write_bytes(bytes((n + 86) % 256 for n in range(128)))
         run(work, "cpmcp", "-f", "ccpm86-320", "logical", "input.dat", "2:input.dat")
-    run(work, "python3", twist, "twist", "logical", "ccpmtools.img")
+    run(work, "python3", twist, "twist", "logical", "data.img")
 
 
 def native_user0_launch(m):
@@ -355,10 +353,10 @@ def test(m, cpu, application, pcmode, npx):
         m.wait("OK")
         m.command("?=6*7")
         m.wait("42")
-    m.send("q")
-    m.process.wait(timeout=10)
-    work = m.dump.parent
-    run(work, "python3", ROOT / "tools/pack_floppy_order.py", "untwist", "ccpmtools.img", "result")
+
+
+def check_output(work):
+    run(work, "python3", ROOT / "tools/pack_floppy_order.py", "untwist", "data.img", "result")
     for user in (0, 1, 2):
         run(work, "cpmcp", "-f", "ccpm86-320", "result", f"{user}:output.dat", "readback")
         assert (work / "readback").read_bytes() == bytes((n + user * 43) % 256 for n in range(128))
@@ -368,37 +366,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pce", default="pce-ibmpc")
     parser.add_argument("--cpu", choices=("v20", "v30", "8088"), default="v20")
+    parser.add_argument("--kernel", type=Path, default=DISKS)
+    parser.add_argument("--image", type=Path, help="private os.img or os-native.img")
     parser.add_argument("--vtl2", type=Path)
     parser.add_argument("--pcmode", action="store_true", help="check the PC-MODE banners and DOS COM loader")
     parser.add_argument("--npx", action="store_true", help="exercise the hardware UDA with a PCE 8087")
     parser.add_argument("--hardware-media", action="store_true",
                         help="save fresh A: and B: images under tests/work/816-hardware/production after a NEC run")
     args = parser.parse_args()
+    # Make passes the image explicitly. Preserve --pcmode for standalone use.
+    if args.image is None:
+        args.image = args.kernel / ("os.img" if args.pcmode else "os-native.img")
+    elif args.image.name not in ("os.img", "os-native.img") or args.pcmode:
+        parser.error("--image requires os.img or os-native.img and replaces --pcmode")
+    args.pcmode = args.image.name == "os.img"
     if args.hardware_media and (args.cpu == "8088" or args.pcmode):
         parser.error("--hardware-media requires a V20 or V30 run")
     WORK.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         work = Path(tmp)
-        prepare(work, args.vtl2.resolve() if args.vtl2 else None, args.pcmode)
+        prepare(work, args.vtl2.resolve() if args.vtl2 else None, args.pcmode, args.kernel, args.image.resolve())
         if args.hardware_media:
-            shutil.copyfile(work / "ccpmtools.img", work / "816tests.img")
-        write_config(work, args.cpu)
-        if args.npx:
-            with (work / "test.cfg").open("a") as cfg:
-                cfg.write('\nnpx { model = "8087" }\n')
-        with subprocess.Popen([args.pce, "-c", "test.cfg", "-t", "null", "-g", "vga"],
-                              cwd=work, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, text=True,
-                              env=dict(os.environ, SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="dummy")) as proc:
-            try:
-                m = Monitor(proc, work)
-                test(m, args.cpu, args.vtl2, args.pcmode, args.npx)
-            finally:
-                proc.kill()
+            shutil.copyfile(work / "data.img", work / "816tests.img")
+        with session(work, args.kernel, args.cpu, args.pce, npx=args.npx) as proc:
+            test(Monitor(proc, work), args.cpu, args.vtl2, args.pcmode, args.npx)
+        if not args.pcmode and args.cpu != "8088":
+            check_output(work)
         if args.hardware_media:
             output = ROOT / "tests/work/816-hardware/production"
             output.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(work / "ccpm86.img", output / "ccpmnative.img")
+            shutil.copyfile(work / "os.img", output / "ccpmnative.img")
             shutil.copyfile(work / "816tests.img", output / "816tests.img")
             print(f"Hardware media: {output}")
     print(f"PASS {'PC-MODE' if args.pcmode else 'native TMP'} production image on {args.cpu}")

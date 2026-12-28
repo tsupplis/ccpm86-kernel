@@ -1,6 +1,14 @@
-# Native TMP CP/M-80 regression
+# RUN80 and CP/M-80 regression
 
-Run `make kernel`, then use a PCE build with NEC 8080 support:
+Root `make test` runs the [shared processor rules](run80.mk) on the
+PC-MODE and native kernel images. Each runs on 8088, V20 and V30.
+The [PCE runner](test_pce.py) uses disposable copies of both drives.
+Use a PCE build with NEC 8080 support.
+
+## Standalone and hardware checks
+
+For individual native cases or physical test disks, run `make kernel` first.
+The following examples use the same guest checks as the Make rules.
 
 ```sh
 python3 -B tests/816/test_816_native.py --pce /path/to/pce-ibmpc --cpu v20 --hardware-media
