@@ -15,7 +15,7 @@ class PCE:
         self.last = None
         self.log = (self.folder / "pce.log").open("wb")
         self.process = subprocess.Popen(
-            command or ["pce-ibmpc", "-c", "cdos86.cfg", "-t", "null", "-g", "vga"],
+            command or ["pce-ibmpc", "-c", "pce.cfg", "-t", "null", "-g", "vga"],
             cwd=self.folder,
             stdin=subprocess.PIPE,
             stdout=self.log,

@@ -1,6 +1,6 @@
 """Native FM BACK/REST round trips on disposable FAT and CP/M disk copies.
 
-FM_TEST_FIXTURE supplies hard.img, cdos86.img and cdos86.cfg from test_finish.py.
+FM_TEST_FIXTURE supplies hard.img, os.img and pce.cfg from test_finish.py.
 Optional first argument resumes an existing FAT backup at restoration.
 Restored from the saved development driver; navigation uses the current picker.
 """
@@ -17,7 +17,7 @@ def run(*args):
 
 def setup(kind):
  f=BASE/kind;f.mkdir()
- for name in ('hard.img','cdos86.img','cdos86.cfg'):shutil.copyfile(SOURCE/name,f/name)
+ for name in ('hard.img','os.img','pce.cfg'):shutil.copyfile(SOURCE/name,f/name)
  image=str(f/'hard.img')+'@@512'
  for src in (ROOT/'extra/back.cmd',ROOT/'extra/rest.cmd',ROOT/'commands/fm/fm.cmd'):
   run('mcopy','-o','-i',image,src,'::'+src.name.upper())
@@ -29,7 +29,7 @@ def setup(kind):
   run('mdel','-i',image,'::FMTEST/FMVIEW.CMD','::FMTEST/CHECK.TXT')
  else:
   raw=f/'blank.img'
-  run('python3',ROOT/'tools/pack_floppy_order.py','untwist',f/'cdos86.img',raw)
+  run('python3',ROOT/'tools/pack_floppy_order.py','untwist',f/'os.img',raw)
   raw.write_bytes(raw.read_bytes()[:4096]+b'\xe5'*(320*1024-4096))
   run('python3',ROOT/'tools/pack_floppy_order.py','twist',raw,f/'fat.img')
  payloads={'EMPTY.TST':b'', 'ODD.TST':bytes(range(256))*2+b'\x1a',
@@ -139,7 +139,7 @@ def case(kind):
   else:run('cpmrm','-f','cdos41-xt-hd',f/'hard.img','15:'+name)
  # Fresh folder prevents monitor snapshots from an earlier boot being reused.
  restored=Path(tempfile.mkdtemp(prefix='restore-',dir=f))
- for name in ('hard.img','fat.img','cdos86.img','cdos86.cfg'):shutil.copyfile(f/name,restored/name)
+ for name in ('hard.img','fat.img','os.img','pce.cfg'):shutil.copyfile(f/name,restored/name)
  s=Session(restored,'restore')
  try:
   s.wait('boot',['A>'],40);s.cmd('PRINTER 1')

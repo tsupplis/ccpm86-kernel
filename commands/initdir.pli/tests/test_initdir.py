@@ -7,6 +7,7 @@ and removal, repeated use, file extents and bytes outside the directory.
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -22,15 +23,15 @@ def twist(action, source, target):
     run('python3', str(ROOT / 'tools/pack_floppy_order.py'), action, str(source), str(target))
 
 
-def check():
+def check(image):
     with tempfile.TemporaryDirectory(prefix='initdir-boot-') as td:
         folder = Path(td)
-        logical, boot, target = (folder / name for name in ('logical.img', 'ccpm86.img', 'ccpmtools.img'))
+        logical, boot, target = (folder / name for name in ('logical.img', 'os.img', 'data.img'))
         video = folder / 'video.bin'
-        twist('untwist', ROOT / 'kernel/tests/work/os.img', logical)
+        twist('untwist', image, logical)
         run('cpmcp', '-f', 'ccpm86-320', str(logical), str(Path(__file__).resolve().parents[1] / 'initdir.cmd'), '0:')
         twist('twist', logical, boot)
-        logical.write_bytes((ROOT / 'kernel/tests/work/blank.raw').read_bytes())
+        logical.write_bytes((image.parent / 'blank.raw').read_bytes())
         run('cpmcp', '-f', 'ccpm86-320', str(logical), str(Path(__file__).resolve().parents[1] / 'initdir.cmd'), '0:SAMPLE.CMD')
         before = bytearray(logical.read_bytes())
         for pos in range(4096, 6144, 32):
@@ -60,8 +61,7 @@ def check():
             else:
                 assert all(data[i] != 33 for i in range(4096, 6144, 32)), 'stamp entries remain'
 
-        config = (MEDIA / 'ccpm86.cfg').read_text().replace('"rom"', f'"{MEDIA / "rom"}"')
-        (folder / 'test.cfg').write_text(config.replace('sdl:lowpass=5000', 'null'))
+        (folder / 'test.cfg').write_bytes((image.parent / 'pce.cfg').read_bytes())
         process = subprocess.Popen(
             ['pce-ibmpc', '-c', 'test.cfg', '-t', 'null', '-g', 'vga'], cwd=folder,
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -138,4 +138,4 @@ def check():
 
 
 if __name__ == '__main__':
-    check()
+    check(Path(sys.argv[1]).resolve())

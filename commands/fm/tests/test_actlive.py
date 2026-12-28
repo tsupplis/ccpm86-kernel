@@ -3,7 +3,7 @@ import subprocess
 
 
 def prepare(folder):
-    config = folder / "cdos86.cfg"
+    config = folder / "pce.cfg"
     # Logical printer 1 is the 378h port; 3BCh overlaps VGA emulation.
     text = config.read_text().replace("stdio:file=/dev/null:flush=1",
                                       "stdio:file=print.out:flush=1")

@@ -49,8 +49,11 @@ clean:
 	rm -f *.sys *.loc *.cmd *.obj *.h86 *.sym *.lin *.lst *.prn
 	rm -f *.mp? *.lnk
 
-# Keep temporary files and interpreter caches out of the source tree.
-test: all
+KERNEL ?= ../../kernel/tests/work
+IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
+# Only systems with FAT support supply this expected diagnostic.
+FAT = $(wildcard ../../tests/fat-refusal.txt)
+test: all $(IMAGES) $(KERNEL)/blank.img $(KERNEL)/pce.cfg ../set/set.cmd ../show/show.cmd $(FAT)
 	mkdir -p tests/work
 	@set -e; trap '$(RM) -r tests/work' EXIT; \
 	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
@@ -60,5 +63,8 @@ test: all
 	$(PYTHON) tests/test_repairs.py; \
 	$(PYTHON) tests/test_saturation.py; \
 	$(PYTHON) tests/test_cache.py; \
-	$(PYTHON) tests/test_live.py; \
-	$(PYTHON) tests/test_live_repair.py
+	for image in $(IMAGES); do \
+	    echo "CHKCPMFS: $$image"; \
+	    $(PYTHON) tests/test_live.py "$$image" $(addprefix --fat ,$(FAT)); \
+	    $(PYTHON) tests/test_live_repair.py "$$image"; \
+	done

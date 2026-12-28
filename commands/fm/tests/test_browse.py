@@ -6,15 +6,15 @@ from datetime import datetime
 
 R = Path(__file__).resolve().parents[3]
 F = Path(tempfile.mkdtemp(prefix="fm-user-"))
-# A saved pristine fixture can isolate this run from concurrent media rebuilds.
+# Boot a private copy of the selected kernel image with its own PCE settings.
 boot_image = Path(os.environ.get("FM_TEST_BOOT", str(R / "kernel/tests/work/os.img")))
-shutil.copyfile(boot_image, F / "cdos86.img")
+shutil.copyfile(boot_image, F / "os.img")
 subprocess.run(
     [
         "python3",
         str(R / "tools/pack_floppy_order.py"),
         "untwist",
-        str(F / "cdos86.img"),
+        str(F / "os.img"),
         str(F / "logical.img"),
     ],
     check=True,
@@ -46,7 +46,7 @@ subprocess.run(
         str(R / "tools/pack_floppy_order.py"),
         "twist",
         str(F / "logical.img"),
-        str(F / "cdos86.img"),
+        str(F / "os.img"),
     ],
     check=True,
 )
@@ -115,13 +115,8 @@ subprocess.run(
     + ["::"],
     check=True,
 )
-cfg = (R / "media/cdos86.cfg").read_text().replace("cdostools.img", "fat.img")
-cfg = re.sub(
-    r'(?m)^path\s*=\s*"([^"\n]+)"',
-    lambda m: 'path = "' + str((R / "media" / m[1]).resolve()) + '"',
-    cfg,
-)
-(F / "cdos86.cfg").write_text(cfg)
+cfg = (boot_image.parent / "pce.cfg").read_text().replace('"data.img"', '"fat.img"')
+(F / "pce.cfg").write_text(cfg)
 spec = importlib.util.spec_from_file_location("test_pce", R / "commands/fm/tests/test_pce.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
@@ -131,7 +126,7 @@ if os.environ.get("FM_TEST_ACTIONS"):
 if os.environ.get("FM_TEST_RUN"):
     import test_runlive
     test_runlive.prepare(R, F)
-vm = m.PCE(F, ["pce-ibmpc", "-c", "cdos86.cfg", "-t", "null", "-g", "vga"], timeout=420)
+vm = m.PCE(F, ["pce-ibmpc", "-c", "pce.cfg", "-t", "null", "-g", "vga"], timeout=420)
 print("PCE PID", vm.process.pid, "folder", F, flush=True)
 
 
@@ -426,7 +421,7 @@ try:
             "python3",
             str(R / "tools/pack_floppy_order.py"),
             "untwist",
-            str(F / "cdos86.img"),
+            str(F / "os.img"),
             str(F / "checked.img"),
         ],
         check=True,

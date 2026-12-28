@@ -1,6 +1,6 @@
 """Setup/Backup acceptance on disposable copies.
 
-FM_TEST_FIXTURE: test_browse.py fixture containing cdos86.img, fat.img, cdos86.cfg
+FM_TEST_FIXTURE: test_browse.py fixture containing os.img, fat.img, pce.cfg
 and the STOP launch probe. FM_TEST_HARD: 4.1 disk with FAT at sector 1 and the
 reference root catalog (BUFFER, CB86, DRC86, etc.). This test never alters inputs.
 BACK/REST are probes here: no archive-success claim is made.
@@ -12,9 +12,9 @@ sys.path.insert(0,str(root/'commands/fm/tests'))
 from test_pce import PCE
 folder=Path(tempfile.mkdtemp(prefix='fm-finish-'))
 source=Path(os.environ['FM_TEST_FIXTURE'])
-for name in ('cdos86.img','fat.img','cdos86.cfg'): shutil.copyfile(source/name,folder/name)
+for name in ('os.img','fat.img','pce.cfg'): shutil.copyfile(source/name,folder/name)
 shutil.copyfile(os.environ['FM_TEST_HARD'],folder/'hard.img')
-with (folder/'cdos86.cfg').open('a') as f:f.write('\ndisk { drive=0x80 type="auto" file="hard.img" optional=0 }\n')
+with (folder/'pce.cfg').open('a') as f:f.write('\ndisk { drive=0x80 type="auto" file="hard.img" optional=0 }\n')
 def run(*args):subprocess.run(args,check=True,stdout=subprocess.DEVNULL)
 run('mcopy','-o','-i',str(folder/'fat.img'),str(root/'commands/fm/fm.cmd'),'::FMVIEW.CMD')
 image=str(folder/'hard.img')+'@@512'

@@ -16,14 +16,20 @@ TOOLS=initdir.cmd
 all: $(TOOLS)
 
 # Keep temporary files and interpreter caches out of the source tree.
-test: all initdir.sym tests/test_xfcb.py
+KERNEL ?= ../../kernel/tests/work
+IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
+
+test: all initdir.sym tests/test_xfcb.py tests/test_initdir.py $(IMAGES) $(KERNEL)/blank.raw $(KERNEL)/pce.cfg
 	mkdir -p tests/work
 	@set -e; trap '$(RM) -r tests/work' EXIT; \
 	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
 	$(CMDINFO) initdir.cmd | grep -q 'TYPE(02,DATA).*MIN([^)]*=24576)' || \
 	  { echo "initdir.cmd: expected 24 KiB DATA minimum"; exit 1; }; \
 	python3 -B tests/test_xfcb.py $(RASM86) $(LINK86) $(EMU2); \
-	python3 -B tests/test_initdir.py
+	for image in $(IMAGES); do \
+	    echo "PL/I INITDIR: $$image"; \
+	    python3 -B tests/test_initdir.py "$$image"; \
+	done
 
 # PL/I startup needs 41h paragraphs above DATA. Round the total to 24 KiB.
 # LINK86 ADD is relative to the loaded DATA (40Bh + 1F5h = 600h paragraphs).

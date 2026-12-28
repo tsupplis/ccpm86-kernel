@@ -32,7 +32,7 @@ def prepare(root, folder):
     subprocess.run(["cpmcp", "-f", "ccpm86-320", str(folder / "logical.img"),
                     str(folder / "probe.cmd"), "4:PROBE.CMD"], cwd=root / "media", check=True)
     subprocess.run(["python3", str(root / "tools/pack_floppy_order.py"), "twist",
-                    str(folder / "logical.img"), str(folder / "cdos86.img")], check=True)
+                    str(folder / "logical.img"), str(folder / "os.img")], check=True)
 
 
 def run(vm):
@@ -103,7 +103,7 @@ def verify(root, folder):
     data = subprocess.check_output(["mtype", "-i", str(folder / "fat.img"), "::DOCS/NESTED/RETURN.OK"])
     assert b"NESTED" in data
     subprocess.run(["python3", str(root / "tools/pack_floppy_order.py"), "untwist",
-                    str(folder / "cdos86.img"), str(folder / "checked.img")], check=True)
+                    str(folder / "os.img"), str(folder / "checked.img")], check=True)
     subprocess.run(["cpmcp", "-f", "ccpm86-320", str(folder / "checked.img"),
                     "4:RETURN.OK", str(folder / "returned.txt")], cwd=root / "media", check=True)
     assert b"CPMUSER4" in (folder / "returned.txt").read_bytes()

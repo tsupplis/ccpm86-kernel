@@ -1,5 +1,5 @@
-"""One disposable native UI pass. FM_TEST_FIXTURE supplies cdos86.cfg,
-cdos86.img, fat.img and hard.img (C: FAT at byte 512, boot A: CP/M).
+"""One disposable native UI pass. FM_TEST_FIXTURE supplies pce.cfg,
+os.img, fat.img and hard.img (C: FAT at byte 512, boot A: CP/M).
 Only copies are changed; the emulator is closed on success or failure.
 """
 from pathlib import Path
@@ -9,7 +9,7 @@ sys.path.insert(0,str(root/'tests'))
 from test_pce import PCE
 source=Path(os.environ['FM_TEST_FIXTURE'])
 folder=Path(tempfile.mkdtemp(prefix='fm-ui-final-'))
-for name in ('hard.img','fat.img','cdos86.img','cdos86.cfg'):shutil.copyfile(source/name,folder/name)
+for name in ('hard.img','fat.img','os.img','pce.cfg'):shutil.copyfile(source/name,folder/name)
 subprocess.run(['mcopy','-o','-i',str(folder/'hard.img')+'@@512',str(root/'fm.cmd'),'::FMNEW.CMD'],check=True)
 print(folder,flush=True)
 with PCE(folder,timeout=120) as vm:

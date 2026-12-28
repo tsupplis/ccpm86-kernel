@@ -12,7 +12,7 @@ the prerequisites built by that target and where to find the result.
 | Target | Build order | Outputs |
 | --- | --- | --- |
 | `make commands` | Visit the 44 directories in [SUBDIRS](commands/Makefile) in order | Commands and supporting files in their individual directories, including `help.hlp`, `bootsect.bin` and `loader.bin` |
-| `make kernel` | `commands` → CON → RSP1 → RSP2 → RSP3 → SYSGEN → private disks | `kernel/sysgen/ccpm.sys`, `kernel/sysgen/ccpm-native.sys` and four files under `kernel/tests/work/` |
+| `make kernel` | `commands` → CON → RSP1 → RSP2 → RSP3 → SYSGEN → private disks | `kernel/sysgen/ccpm.sys`, `kernel/sysgen/ccpm-native.sys` and five files under `kernel/tests/work/` |
 | `make`, `make all`, `make media` | `commands` and `kernel` → media | `media/boottrack.bin`, two blank templates and ten [release images](media/README.md) |
 | `make dist` | `all` → copy images → assemble archives | Ten images, `disks.zip` and `y2k-dist.zip` at the repository root |
 | `make source-dist` | List existing tracked and non-ignored untracked files with Git, then archive them | `dist/source-files.txt` and `dist/ccpm86-source.tar.gz` |
@@ -97,7 +97,10 @@ The kernel and release builds use the same boot stages and `media/diskdefs`.
 They assemble their disks independently. The kernel writes the 320 KiB
 logical template `blank.raw` and its physical copy `blank.img` under
 `kernel/tests/work/`. It installs one system per copy and converts the
-result to physical sector order as `os.img` or `os-native.img`.
+result to physical sector order as `os.img` (PC-MODE) or `os-native.img` (native).
+The fifth file, `pce.cfg`, keeps the machine and ROM settings from
+`media/ccpm86.cfg` and maps drives A and B to the suite's writable copies
+`os.img` and `data.img`.
 
 The media build populates its own 320 KiB and 1,440 KiB templates using the
 payload lists in [media/Makefile](media/Makefile). Production commands,
@@ -110,6 +113,13 @@ Run `make test` from a clean checkout for the kernel, commands and
 integration suites. The root prepares their build inputs. For a standalone
 suite that boots PCE, run `make kernel` first. The firmware and configuration
 stay in `media/`. The suite writes only to private copies of the kernel disks.
+
+The shared FM, INITDIR, CHKCPMFS, RUNZ80 and WINDOW Makefiles require
+`kernel/tests/work/os.img` and also run against `os-native.img` when present.
+They use only those two names. The project supplies expected guest text in
+`tests/banner.txt` and `tests/help.txt`. STOP and PL/I INITDIR follow the
+same image selection. BATCH exercises PC-MODE. DSKMAINT prepares disposable
+disks in each geometry from the corresponding system file.
 
 | Target | Scope and prerequisites |
 | --- | --- |

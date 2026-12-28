@@ -33,26 +33,31 @@ stop.cmd: scd3.obj stop.obj Makefile
 	@test -s $@
 
 # Keep temporary files and interpreter caches out of the source tree.
-KERNEL_DISKS ?= ../../kernel/tests/work
+KERNEL ?= ../../kernel/tests/work
+IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
 PIP ?= ../pip/pip4.cmd
 ORDER ?= ../../tools/pack_floppy_order.py
 DISKDEFS ?= ../../media/diskdefs
 test: all tests/stopcheck.asm tests/test_stop_check.py tests/test_live.py \
-      $(KERNEL_DISKS)/os.img $(KERNEL_DISKS)/blank.raw $(PIP) $(ORDER) $(DISKDEFS)
+      $(IMAGES) $(KERNEL)/pce.cfg $(KERNEL)/blank.raw $(PIP) $(ORDER) $(DISKDEFS)
 	@set -e; trap '$(RM) -r tests/work' EXIT; \
 	mkdir -p tests/work; \
 	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
 	$(PYTHON) tests/test_stop_check.py stop.cmd; \
 	cp $(DISKDEFS) tests/work/diskdefs; \
-	$(PYTHON) $(ORDER) untwist $(KERNEL_DISKS)/os.img tests/work/system.raw; \
-	(cd tests/work && cpmcp -f ccpm86-320 system.raw $(abspath $(PIP)) 0:PIP.CMD); \
-	$(PYTHON) $(ORDER) twist tests/work/system.raw tests/work/system.img; \
-	cp $(KERNEL_DISKS)/blank.raw tests/work/tools.raw; \
+	cp $(KERNEL)/pce.cfg tests/work/test.cfg; \
+	cp $(KERNEL)/blank.raw tests/work/tools.raw; \
 	(cd tests/work && cpmcp -f ccpm86-320 tools.raw ../../stop.cmd 0:STOP.CMD); \
 	(cd tests/work && cpmcp -f ccpm86-320 tools.raw 0:STOP.CMD installed.cmd); \
 	cmp stop.cmd tests/work/installed.cmd; \
-	$(PYTHON) $(ORDER) twist tests/work/tools.raw tests/work/tools.img; \
-	$(PYTHON) tests/test_live.py
+	for image in $(IMAGES); do \
+	    echo "STOP: $$image"; \
+	    $(PYTHON) $(ORDER) untwist "$$image" tests/work/system.raw; \
+	    (cd tests/work && cpmcp -f ccpm86-320 system.raw $(abspath $(PIP)) 0:PIP.CMD); \
+	    $(PYTHON) $(ORDER) twist tests/work/system.raw tests/work/os.img; \
+	    $(PYTHON) $(ORDER) twist tests/work/tools.raw tests/work/data.img; \
+	    $(PYTHON) tests/test_live.py; \
+	done
 
 clean:
 	$(RM) -r tests/work

@@ -3,17 +3,9 @@ from pathlib import Path
 import re
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[3]
 WORK = Path(__file__).resolve().parent / 'work'
 print('Diagnostics:', WORK, flush=True)
 
-config = (ROOT/'media/ccpm86.cfg').read_text()
-config = re.sub(r'(?m)^path\s*=\s*"([^"\n]+)"',
-                lambda m: 'path = "'+str((ROOT/'media'/m[1]).resolve())+'"', config)
-config = config.replace('driver = "sdl"', 'driver = "null"')
-config = config.replace('sdl:lowpass=5000', 'null').replace('sdl:lowpass=0', 'null')
-config = config.replace('"ccpm86.img"', '"system.img"').replace('"ccpmtools.img"', '"tools.img"')
-(WORK/'test.cfg').write_text(config)
 commands = ['c f000000']
 keys = {' ': 'Space', ':': '+Shift Semicolon -Shift', '.': 'Period'}
 def enter(text):
