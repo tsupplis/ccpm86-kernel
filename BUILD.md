@@ -133,3 +133,8 @@ Each component exposes one `test` target. If it has a nested
 `tests/Makefile`, the parent invokes the fixture build, `test` and `clean`
 in that order and propagates failures. The root integration suite follows
 the same convention. Only the kernel owns the reusable boot disks.
+
+The root records checksums of the built commands, kernel files and private
+disks before running command and integration tests. A changed or missing
+file fails the suite and the comparison shows its path. The temporary
+lists are removed with the integration work directory.

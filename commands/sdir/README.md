@@ -49,11 +49,9 @@ does not display the DOS volume name as a heading.
 
 ## Verification
 
-PCE regressions against the OEM binaries (`base/`) run from the CDOS
-root; CCP/M uses `make test` (structural) only.
-`make check-sdir` (27 paired CP/M/FAT12 cases) and
-`tests/test_sdir_paths.py` (7 path cases). The OEM's `<6` year defect is
-normalised.
+Local `make test` checks the CMD layout. At the CDOS project root,
+`make test` runs 27 paired CP/M and FAT12 cases and seven path cases
+against the OEM binaries, normalising the known year display difference.
 
 ## SYSTEM / HIDDEN selection (shared source)
 

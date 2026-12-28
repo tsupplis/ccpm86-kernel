@@ -33,9 +33,8 @@ the FCB disk-map flag tests cannot match.
 
 ## Verification
 
-PCE regressions against the OEM binaries (`base/`) run from the CDOS
-root; CCP/M uses `make test` (structural) only.
-`make check-show` covers options, DOS rejection, drive selection,
+Local `make test` checks the CMD layout. At the CDOS project root,
+`make test` covers options, DOS rejection, drive selection,
 user counts, labels/stamping and free space on CP/M and FAT12.
 
 ## FAT volume names

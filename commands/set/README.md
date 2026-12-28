@@ -49,9 +49,8 @@ media.` instead of prompting for a password or failing in INITDIR.
 
 ## Verification
 
-PCE regressions against the OEM binaries (`base/`) run from the CDOS
-root; CCP/M uses `make test` (structural) only.
-`make check-set` compares attributes, wildcards, DOS directories,
+Local `make test` checks the CMD layout. At the CDOS project root,
+`make test` compares attributes, wildcards, DOS directories,
 media guards, labels, password modes and drive RO/RW on CP/M/FAT12 pairs.
 OEM SET 3.1 SHA-256:
 `e4ec4cdefafe7cd1793c3bc2fbbe5429046e87df8fd53ca720d72c5633616123`.
@@ -63,7 +62,7 @@ lowercase-extension flags. SET leaves those bits untouched: only legacy
 F1-F3 map to FAT, while F1-F4 remain available on CP/M disks. FAT F4 requests
 therefore have no effect. This intentional kernel change supersedes OEM
 behavior for the ambiguous FAT F4/case bit; see `../../patches.md` and
-`make check-fat-case` at the project root.
+`make test` at the project root.
 
 ## FAT volume names
 
