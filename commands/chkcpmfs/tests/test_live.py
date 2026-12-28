@@ -86,16 +86,18 @@ def filename(record):
     return stem + ("." + suffix if suffix else "")
 
 
-def prepare_system(folder, image, disk_format, cwd):
+def prepare_system(folder, image, disk_format, cwd, stat):
     """Add the scan and status commands only to a private copy."""
     logical = folder / 'system-logical.img'
     convert(image, logical, 'untwist', cwd)
-    sources = [COMMAND / 'chkcpmfs.cmd', ROOT / 'commands/set/set.cmd',
-               ROOT / 'commands/show/show.cmd']
+    tools = ('stat',) if stat else ('set', 'show')
+    sources = [COMMAND / 'chkcpmfs.cmd']
+    sources.extend(ROOT / 'commands' / name / (name + '.cmd') for name in tools)
     run('cpmcp', '-T', 'raw', '-f', disk_format, str(logical),
         *map(str, sources), '0:', cwd=cwd)
     entries = directory_entries(logical)
-    system_entries = [record for _, record in entries if filename(record) == 'CCPM.SYS']
+    system_entries = [record for _, record in entries
+                      if filename(record) in ('CPM.SYS', 'CCPM.SYS')]
     assert system_entries and any(any(record[16:32]) for record in system_entries)
     references=sum(sum(block!=0 for block in record[16:32]) for _,record in entries)
     image=folder/'system-source.img';convert(logical,image,'twist',cwd)
@@ -172,7 +174,7 @@ def read_screen(path):
                      for at in range(0, 4000, 160))
 
 
-def boot(folder, image, system_image, target, drive="B", *, initially_read_only=False, repair=False, answer="y", expected_target=None, clear=False):
+def boot(folder, image, system_image, target, drive="B", *, stat, initially_read_only=False, repair=False, answer="y", expected_target=None, clear=False):
     shutil.copyfile(system_image, folder / "system.img")
     shutil.copyfile(target, folder / "second.img")
     before_system = (folder / "system.img").read_bytes()
@@ -200,7 +202,7 @@ def boot(folder, image, system_image, target, drive="B", *, initially_read_only=
         if clear:
             type_command("cls")
     if initially_read_only:
-        type_command(f"a:set {drive.lower()}: [ro]")
+        type_command(f"a:stat {drive.lower()}:=ro" if stat else f"a:set {drive.lower()}: [ro]")
     type_command(f"a:chkcpmfs {drive.lower()}:" + (" [f]" if repair else ""))
     if repair:
         commands.append('save "repair-prompt.bin" bin b800:0000 fa0')
@@ -208,7 +210,11 @@ def boot(folder, image, system_image, target, drive="B", *, initially_read_only=
         commands.append('save "repair-result.bin" bin b800:0000 fa0')
         type_command(f"a:chkcpmfs {drive.lower()}:")
     commands.append('save "scan-screen.bin" bin b800:0000 fa0')
-    type_command(f"a:show {drive.lower()}:")
+    if stat:
+        type_command(f"a:stat {drive.lower()}:dsk:")
+        type_command("a:stat")
+    else:
+        type_command(f"a:show {drive.lower()}:")
     commands.extend(['save "status-screen.bin" bin b800:0000 fa0', "q"])
     with (folder/'pce.log').open('wb') as log:
         result = subprocess.run(
@@ -225,11 +231,19 @@ def boot(folder, image, system_image, target, drive="B", *, initially_read_only=
     return screen, status
 
 
-def check_fat(screen, status, refusal):
+def check_fat(screen, status, refusal, stat):
     """Check the command's response, independently of the initial B: selection."""
     # The guest leaves blank rows around errors and before the next prompt.
     screen = "\n".join(line for line in screen.splitlines() if line)
     status = "\n".join(line for line in status.splitlines() if line)
+    if stat:
+        # BDOS 2.2 interprets the zero-filled directory area as 64 copies
+        # of extent zero. Verify the diagnosis, never attempt a repair.
+        assert "DUPLICATE EXTENT GROUP 0" in screen, screen
+        assert "Directory entries scanned: 64  block references checked: 0" in screen, screen
+        assert "Consistency errors: 63\nReview the reported directory-entry errors." in screen, screen
+        assert "B: RW" in status and "\nB>\n" in status, status
+        return
     assert "Directory entries scanned:" not in screen, screen
     if refusal:
         # BDOS 4.1 selects B: and CHKCPMFS itself declines the scan.
@@ -250,6 +264,7 @@ def main():
     parser.add_argument('--formats', nargs='+', type=int,
                         choices=(320, 720, 1200, 1440))
     parser.add_argument("image", type=Path)
+    parser.add_argument("--stat", action="store_true", help="use STAT for protection and status")
     parser.add_argument("--fat", type=Path, help="expected FAT refusal diagnostic")
     args = parser.parse_args()
     image = args.image.resolve()
@@ -259,13 +274,13 @@ def main():
     if args.formats is None:
         args.formats = [320, 720, 1200, 1440]
     cwd = MEDIA
-    disk_format = "ccpm86-320"
+    disk_format = "cpm86-320" if args.stat else "ccpm86-320"
     with tempfile.TemporaryDirectory(prefix="chkcpmfs-") as directory:
         folder = Path(directory)
-        system_image, system_counts = prepare_system(folder, image, disk_format, cwd)
+        system_image, system_counts = prepare_system(folder, image, disk_format, cwd, args.stat)
 
         # A: is the same boot disk for every B: geometry. Scan it once.
-        screen, status = boot(folder, image, system_image, image.parent / "blank.img", "A")
+        screen, status = boot(folder, image, system_image, image.parent / "blank.img", "A", stat=args.stat)
         assert "Drive A  DPB block shift" in screen, screen
         assert (f"Directory entries scanned: {system_counts[0]}  "
                 f"block references checked: {system_counts[1]}") in screen, screen
@@ -276,22 +291,22 @@ def main():
         # These FAT12 disks are always 320 KiB, independent of the CP/M formats.
         for name in ("empty", "label", "file"):
             fat = prepare_fat(folder, "fat-" + name, label=name == "label", sentinel=name == "file")
-            screen, status = boot(folder, image, system_image, fat, clear=bool(refusal))
-            check_fat(screen, status, refusal)
-            print(f"PASS: {image.name} FAT {name} refused; images unchanged", flush=True)
+            screen, status = boot(folder, image, system_image, fat, stat=args.stat, clear=bool(refusal))
+            check_fat(screen, status, refusal, args.stat)
+            print(f"PASS: {image.name} FAT {name} checked; images unchanged", flush=True)
 
         for size in args.formats:
             empty = prepare_empty(folder, image, cwd, size)
             data_format = disk_format if size == 320 else f'cpm86-{size}'
             clean, bad, shared, entries, references = prepare_data(folder, empty, data_format, cwd)
 
-            screen, status = boot(folder, image, system_image, empty, clear=bool(refusal))
+            screen, status = boot(folder, image, system_image, empty, stat=args.stat, clear=bool(refusal))
             assert "Drive B  DPB block shift" in screen, screen
             assert "Directory entries scanned: 0  block references checked: 0" in screen, screen
             assert "Consistency errors: 0" in screen and "ERROR:" not in screen, screen
             assert "B: RW" in status, status
 
-            screen, status = boot(folder, image, system_image, clean, clear=bool(refusal))
+            screen, status = boot(folder, image, system_image, clean, stat=args.stat, clear=bool(refusal))
             assert "Drive B  DPB block shift" in screen, screen
             assert (f"Directory entries scanned: {entries}  "
                     f"block references checked: {references}") in screen, screen
@@ -299,12 +314,12 @@ def main():
             assert "No inconsistencies found in checked entries." in screen, screen
             assert "B: RW" in status, status
 
-            screen, status = boot(folder, image, system_image, clean, initially_read_only=True, clear=bool(refusal))
+            screen, status = boot(folder, image, system_image, clean, initially_read_only=True, stat=args.stat, clear=bool(refusal))
             assert "Drive was already read-only; preserving its RO state." in screen, screen
             assert "Consistency errors: 0" in screen and "ERROR:" not in screen, screen
             assert "B: RO" in status, status
 
-            screen, status = boot(folder, image, system_image, bad, clear=bool(refusal))
+            screen, status = boot(folder, image, system_image, bad, stat=args.stat, clear=bool(refusal))
             assert re.search(r"USER 1 FILE SECOND\s+\.DAT: BLOCK "
                              + str(shared) + r" IS REFERENCED MORE THAN ONCE", screen), screen
             assert "Consistency errors: 1" in screen, screen
@@ -313,7 +328,7 @@ def main():
 
             print(f"PASS: {image.name} {size}K: 4 scan cases; images unchanged", flush=True)
     print(f"PASS: live {image.name} empty/multi-user/multi-extent/cross-linked scans, "
-          "RO preservation and restoration, FAT refusal; images unchanged")
+          "RO preservation and restoration, FAT handling; images unchanged")
 
 
 if __name__ == "__main__":

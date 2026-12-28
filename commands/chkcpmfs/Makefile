@@ -51,9 +51,17 @@ clean:
 
 KERNEL ?= ../../kernel/tests/work
 IMAGES = $(KERNEL)/os.img $(wildcard $(KERNEL)/os-native.img)
-# Only systems with FAT support supply this expected diagnostic.
+# The component providing STAT handles both protection and status. Otherwise
+# the kernel's command set provides SET and SHOW separately.
+ifneq ($(wildcard ../stat),)
+STATUS = ../stat/stat.cmd
+STATUS_ARGS = --stat
+else
+STATUS = ../set/set.cmd ../show/show.cmd
+endif
+# Only a guest that recognises FAT supplies a command-level diagnostic.
 FAT = $(wildcard ../../tests/fat-refusal.txt)
-test: all $(IMAGES) $(KERNEL)/blank.img $(KERNEL)/pce.cfg ../set/set.cmd ../show/show.cmd $(FAT)
+test: all $(IMAGES) $(KERNEL)/blank.img $(KERNEL)/pce.cfg $(STATUS) $(FAT)
 	mkdir -p tests/work
 	@set -e; trap '$(RM) -r tests/work' EXIT; \
 	export TMPDIR="$(CURDIR)/tests/work" PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0; \
@@ -65,6 +73,6 @@ test: all $(IMAGES) $(KERNEL)/blank.img $(KERNEL)/pce.cfg ../set/set.cmd ../show
 	$(PYTHON) tests/test_cache.py; \
 	for image in $(IMAGES); do \
 	    echo "CHKCPMFS: $$image"; \
-	    $(PYTHON) tests/test_live.py "$$image" $(addprefix --fat ,$(FAT)); \
-	    $(PYTHON) tests/test_live_repair.py "$$image"; \
+	    $(PYTHON) tests/test_live.py "$$image" $(STATUS_ARGS) $(addprefix --fat ,$(FAT)); \
+	    $(PYTHON) tests/test_live_repair.py "$$image" $(STATUS_ARGS); \
 	done

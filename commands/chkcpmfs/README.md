@@ -117,15 +117,18 @@ The live suite runs the same 32 cases on each private kernel image,
 | Disk | Cases per image | Checks |
 |---|---:|---|
 | System disk A: | 1 | Verify the directory and block counts against the prepared image. |
-| FAT12 disk B: | 3 | Test empty, labelled and populated 320 KiB disks. No CP/M scan may run. |
+| FAT12 disk B: | 3 | Test empty, labelled and populated 320 KiB disks. Check the expected BDOS response without writing either image. |
 | CP/M disk B: | 16 | Check empty, multi-user/multi-extent, read-only and cross-linked directories at 320, 720, 1200 and 1440 KiB. |
 | CP/M repairs | 12 | Confirm, cancel and refuse an unsafe repair at each of the four sizes. |
 
+With STAT, BDOS 2.2 scans the zero-filled directory area as 64 identical
+entries and reports 63 duplicate extents. The test verifies this historical
+behaviour on the three fixed FAT fixtures. It never requests repair on FAT.
 BDOS 3.1 rejects FAT drives at function 14. Both CHKCPMFS and SHOW must
 report `Invalid Drive` and return to A:. BDOS 4.1 selects B: and CHKCPMFS
 must print the diagnostic supplied by `tests/fat-refusal.txt` at the project
 root. SHOW must still report B: as writable. The diagnostic selects the
-expected response only. Both systems run all three FAT cases.
+expected response only. All systems run all three FAT cases.
 
 Larger fixtures exercise two-byte block numbers above 255 and files
 spanning high extent numbers. Both extent bytes are wildcarded so CP/M-86
