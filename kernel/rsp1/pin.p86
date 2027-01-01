@@ -327,11 +327,13 @@ dcl drive$letters (17) byte initial ('ABCDEFGHIJKLMNOP ');
 controlC: procedure;
   dcl (junk,cur$drive,logged$in$drives) word;
   dcl letter$index byte;
+  dcl prompt boolean;
   if (pd.conmode and pcm$ctlc) <> 0 then
   do;
     call write$vinq(cword);
     return;
   end; 
+  prompt = (pd.conmode and pcm$prompt) <> 0;  /* a TMP is reading its command */
   call read$change$mxq(ccb.vcmxq); /* keep CCB state from changing        */
                                    /* while we test and change it         */
   ccb.state = ccb.state and not double(csm$ctrlS or csm$ctrlO);
@@ -383,6 +385,8 @@ controlC: procedure;
     ccb.startcol, ccb.column = 0;        /* for function 10 - line redraw */
     call reset$conout$flag(@ccb);
   end;
+  if prompt then                 /* function 10 echoes ^C and cancels    */
+    call write$vinq(cword);      /* the command line                     */
 end controlC;
 
 controlO: procedure;             /* toggle console output byte bucket     */

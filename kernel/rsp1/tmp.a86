@@ -39,6 +39,7 @@ c_readbuf	equ	10
 c_attachc	equ	146
 c_detachc	equ	147
 c_setnum	equ	148
+pcm_prompt	equ	0800h	; function 109 mode bit, pcm_prompt in kernel/con/pd.def
 
 l_setnum	equ	160		; list device functions
 l_getnum	equ	164
@@ -245,7 +246,7 @@ nozero:
 	call ccpm
 	push ax
 	mov dx,ax
-	or dx,0800h
+	or dx,pcm_prompt
 	mov cl,109
 	call ccpm
 	mov dx,offset read_buf

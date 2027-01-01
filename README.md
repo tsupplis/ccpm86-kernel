@@ -138,10 +138,13 @@ recall of the last nonempty line on each console:
 | Ctrl-K / Ctrl-X | Delete to the right / left of the cursor |
 | Ctrl-B | Toggle between beginning and end |
 | Ctrl-U / Ctrl-R | Cancel the line / retype it on a new line |
+| Ctrl-C | At the shell prompt: echo `^C`, reset the disk system and discard the line |
 
 Return accepts the whole line from any cursor position. The editor also
 serves applications using BDOS Function 10; raw-input applications keep
 their own keys. There is one saved line per console, not a history list.
+The cursor is switched off while the editor repaints text or moves more
+than one cell; only the text from the first changed character is redrawn.
 
 At the shell prompt, `?` lists common commands and `? PIP` opens `HELP PIP`
 when HELP is installed. Command errors identify missing commands, unavailable

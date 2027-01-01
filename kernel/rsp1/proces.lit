@@ -46,6 +46,7 @@ declare pd$structure literally 'pd$hdr,
           pcm$rout              lit '00004h',
           pcm$ctlc              lit '00008h',
           pcm$ctlo              lit '00080h',
-          pcm$rsx               lit '00300h';
+          pcm$rsx               lit '00300h',
   
+          pcm$prompt            lit '00800h';
   declare psf_suspend           lit '00001h';

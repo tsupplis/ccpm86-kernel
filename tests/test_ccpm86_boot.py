@@ -36,6 +36,23 @@ class Console(Monitor):
                          for row in range(25))
         return text, data
 
+    def cursor(self):
+        """Return the hardware cursor cell, or None while it is switched off."""
+        report = self.dump.with_name('pce.out')
+        reports = report.read_text().count('CRT=[')
+        self.send('s video')
+        deadline = time.monotonic() + 10
+        while True:
+            found = re.findall(r'CRT=\[([0-9A-F -]+)\]', report.read_text())
+            if len(found) > reports:
+                break
+            if time.monotonic() > deadline:
+                raise RuntimeError('PCE did not report the video state')
+            self.memory('b800:0', 2, advance=False)   # PCE answers in order
+        crt = [int(value, 16) for value in found[-1].replace('-', ' ').split()]
+        cell = crt[14] << 8 | crt[15]
+        return None if crt[10] & 0x20 or cell >= 2000 else cell
+
     def wait_for(self, predicate, seconds=25):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
@@ -58,8 +75,9 @@ def boot(first, second):
         cfg = folder / 'test.cfg'
         cfg.write_text(re.sub(r'floppy_disk_drives\s*=\s*\d+', 'floppy_disk_drives = 2',
                               cfg.read_text()))
-        with subprocess.Popen(['pce-ibmpc', '-c', cfg.name, '-t', 'null', '-g', 'vga'],
-                              cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+        with (folder / 'pce.out').open('w') as report, \
+             subprocess.Popen(['pce-ibmpc', '-c', cfg.name, '-t', 'null', '-g', 'vga'],
+                              cwd=folder, stdin=subprocess.PIPE, stdout=report,
                               stderr=subprocess.DEVNULL, text=True,
                               env=dict(os.environ, TZ='UTC', SDL_AUDIODRIVER='dummy',
                                        SDL_VIDEODRIVER='dummy')) as proc:

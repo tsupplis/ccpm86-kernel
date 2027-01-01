@@ -125,6 +125,7 @@ pcm_ctlc	equ	00008h	; disable control C
 ;pcm_rsrv	equ	00040h	; used by CP/M 3.0
 pcm_ctlo	equ	00080h	; disable control O
 pcm_rsx		equ	00300h	; 2 bits used by RSX for status
+pcm_prompt	equ	00800h	; TMP prompt: Return required, ^C queued by PIN
 ;
 ;               Second Flag Values
 psf_com80       equ     00004h  ; child loaded from a flat CP/M-80 COM

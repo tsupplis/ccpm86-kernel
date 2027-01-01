@@ -29,6 +29,7 @@ code_origin:
 ;******************************************************************************
 
 ; Per-instance DATA fields used by decoded routines.
+pcm_prompt			equ	0800h	; function 109 mode bit, pcm_prompt in kernel/con/pd.def
 rsp_sysdat_segment		equ	offset rsp_system_link		; startup link replaced by kernel INIT
 rsp_console_instance		equ	offset rsp_console_slot		; zero-based instance set by GENCCPM
 service_entry_segment		equ	offset service_pointer_image+2		; segment half of private service far pointer
@@ -1088,7 +1089,7 @@ read_command_line:
 	call ccpm_call
 	push ax
 	mov dx,ax
-	or dx,0800h
+	or dx,pcm_prompt
 	mov cl,109
 	call ccpm_call
 	mov dx,command_buffer

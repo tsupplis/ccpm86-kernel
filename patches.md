@@ -21,6 +21,12 @@ linked command with a private clock. HELP documents the same window.
   Function 10 prompts. Ctrl-W recalls on an empty line and otherwise moves to
   the end. Blank or abandoned lines preserve recall; there is no history list.
   Ctrl-R/U/E behavior is documented in README.md and differs from CP/M Plus.
+- **Repaint:** only the text from the first changed byte is redrawn. `ESC f`
+  and `ESC e` switch the cursor of a virtual console off for a repaint and for
+  a move or erase of more than one cell.
+- **Prompt Ctrl-C:** PIN still attempts the abort and resets the drives, then
+  queues `^C` for a process reading with console mode `pcm_prompt` (0800h,
+  set by a TMP prompt). Function 10 echoes `^C` and returns an empty line.
 - **CCP/TMP commands:** built-in CLS and SYSDISK, bare `?` for quick help and
   `? topic` for HELP. Command errors distinguish syntax, unavailable drives,
   memory/resources and loader failures. Unknown errors include their number.
@@ -44,7 +50,7 @@ linked command with a private clock. HELP documents the same window.
 - **Implementation:** project-local BDOS 240/F0h supports v3 path/order updates while retaining
   compatibility with drive-only v1 clients and v2 path/order updates. Settings reuse SUP's patch reserve without changing
   SYSDAT, PD or UDA layouts. Recall reserves 4 KiB in CIO; cursor state uses
-  ten bytes of the caller's stack frame. Recall truncates to the receiving
+  twelve bytes of the caller's stack frame. Recall truncates to the receiving
   buffer; full buffers reject overflow. Full recalled or middle-insertion lines
   wait for Return. TMP also waits for Return after a full append. Application
   reads retain automatic acceptance on a full append.

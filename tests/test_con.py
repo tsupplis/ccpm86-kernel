@@ -59,6 +59,40 @@ def check(name, second):
         guest.wait_for(lambda t: body(t).endswith('B>'))
         print(name, 'PASS full prompt remains editable after insertion', flush=True)
 
+        # Ctrl-C at the prompt echoes ^C, discards the line and prompts again.
+        guest.type_command(';abc')
+        guest.key('+Ctrl c -Ctrl')
+        guest.wait_for(lambda t: body(t).endswith('B>;abc^CB>'))
+        print(name, 'PASS Ctrl-C cancels the prompt line', flush=True)
+
+        def cells(*keys):
+            """Press keys; return the cells where the cursor was then seen."""
+            for key in keys:
+                guest.send('key ' + key)
+            seen = []
+            for _ in range(200):
+                guest.send('c 3000')
+                cell = guest.cursor()
+                if cell is not None and cell not in seen[-1:]:
+                    seen.append(cell)
+            return seen
+
+        # A repaint or a move of several cells happens with the cursor off.
+        # It shows where the key found it and where the key leaves it. One
+        # more cell allows for a sample between the two position registers.
+        line = ';' + 'a' * 99
+        guest.type_command(line)
+        guest.wait_for(lambda t: body(t).endswith('B>' + line))
+        end = guest.cursor()
+        home = end - len(line)
+        for case, keys, after in (('Home', ['Home'], home), ('insert', ['x'], home + 1),
+                                  ('Backspace', ['Backspace'], home), ('End', ['End'], end),
+                                  ('kill', ['+Ctrl x -Ctrl'], home)):
+            seen = cells(*keys)
+            assert seen[-1] == after and len(seen) <= 3, (name, case, seen, after)
+        guest.wait_for(lambda t: body(t).endswith('B>'))
+        print(name, 'PASS hidden repaint, Home, End and kill', flush=True)
+
 
 if __name__ == '__main__':
     second = Path(__file__).parent / 'work/con.img'
