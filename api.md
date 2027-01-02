@@ -23,12 +23,12 @@
 | 03 | AUX input | 1.10 / 1.25 | Stub | Unconditional RET; not enabled by configuration | NEW |
 | 04 | AUX output | 1.10 / 1.25 | Stub | Unconditional RET; not enabled by configuration | NEW |
 | 05 | Printer output | 1.10 / 1.25 | Implemented | Native list output; assigned printer | — |
-| 06 | Direct console I/O | 1.10 / 1.25 | Implemented | — | — |
-| 07 | Console input without echo/check | 1.10 / 1.25 | Implemented | — | — |
+| 06 | Direct console I/O | 1.10 / 1.25 | Implemented | Extended key: 00, then the scan code on the next read | — |
+| 07 | Console input without echo/check | 1.10 / 1.25 | Implemented | Extended key: 00, then the scan code on the next read | — |
 | 08 | Console input without echo, Ctrl-C check | 1.10 / 1.25 | Implemented | Ctrl-C path implemented | — |
 | 09 | Print dollar-terminated string | 1.10 / 1.25 | Implemented | — | — |
-| 0A | Buffered console input | 1.10 / 1.25 | Implemented | Ctrl-C path implemented | — |
-| 0B | Console input status | 1.10 / 1.25 | Implemented | — | — |
+| 0A | Buffered console input | 1.10 / 1.25 | Implemented | Ctrl-C path implemented; extended keys are ignored | — |
+| 0B | Console input status | 1.10 / 1.25 | Implemented | Checks Ctrl-C/Ctrl-S on whole keys only; a waiting extended key keeps its 00 prefix | — |
 | 0C | Flush input and read | 1.10 / 1.25 | Implemented | AL=01h/06h/07h/08h/0Ah read selectors | — |
 | 0D | Disk reset | 1.10 / 1.25 | Implemented | — | — |
 | 0E | Select default drive | 1.10 / 1.25 | Implemented | — | — |
@@ -212,8 +212,8 @@ Sources: [console sources](kernel/con/xios/README.md),
 | 13 | Other AH | Other disk services | AX=0, CF clear without service; not usable support | PCTMP | NEW |
 | 14 | All | Serial BIOS | Not intercepted; no PC-MODE ownership/virtualization | Firmware | NEW |
 | 15 | All | Cassette / later system services | Not intercepted; firmware-dependent | Firmware | — |
-| 16 | AH=00 | Read key | Implemented; per-console queue | PCTMP + CIO/XIOS | — |
-| 16 | AH=01 | Poll key | Implemented; per-console lookahead, ZF status | PCTMP + CIO/XIOS | — |
+| 16 | AH=00 | Read key | Implemented; AH=scan code, AL=ASCII or 0 for an extended key; per-console queue | PCTMP + CIO/XIOS | — |
+| 16 | AH=01 | Poll key | Implemented; same key word as AH=00; per-console lookahead, ZF status | PCTMP + CIO/XIOS | — |
 | 16 | AH=02 | Shift status | Implemented; per-console state | PCTMP + XIOS | — |
 | 16 | AH=03–FF | Other / enhanced keyboard calls | Fall through to shift query; not their specified service | PCTMP | NEW |
 | 17 | AH=00 | Print character | Native assigned list device; ownership and bounded ready poll; ignores BIOS printer selection | PCTMP + CIO/XIOS | — |

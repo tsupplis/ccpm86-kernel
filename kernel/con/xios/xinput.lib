@@ -47,9 +47,22 @@ coninwait:
                         pop     cx                               ; recover the virtual cons #
                         pop     bx                               ; recover vs_ pointer
 
+                        if      PCMODEXIOS
+                        pushf                                    ; the key and its scan record belong together
+                        cli
+                        endif
                         mov     ax,key                           ; get the character and type
+                        if      PCMODEXIOS
+                        mov     dx,word ptr pckeyscan            ; DL=scan code, DH=modifiers
+                        popf
+                        endif
                         test    ah,ah                            ; set the flags
+                        if      PCMODEXIOS
+                        jz      coninascii
+                        endif
+                        if      not PCMODEXIOS
                         jz      conindone                        ; normal ascii then leap
+                        endif
 
                         cmp     al,wakekey                       ; switch to window manager?
                         jnz     coninnotwake
@@ -66,6 +79,13 @@ coninnotfull:
                         and     al,0Fh                           ; keep it to 16 vc's
 conindone:
                         ret
+                        if      PCMODEXIOS
+; A DOS session gets the IBM key word; keys a PC does not return are skipped.
+coninascii:
+                        call    pckeyascii
+                        jnc     conindone
+                        jmp     coninwait
+                        endif
 
 ;	a pfk has just been typed, set pointers and count
 
@@ -90,6 +110,12 @@ pfknormal:
                         jb      pfkvalid
                         jmp     coninwait
 pfkvalid:                                                        ;   then ignore it
+                        if      PCMODEXIOS
+                        call    pckeyfunction                    ; DOS session: scan code, no expansion
+                        jz      pfknative
+                        ret
+pfknative:
+                        endif
                         cmp     vspfkexp,0                       ; if pfk expansion flag off
                         jz      nopfkexp                         ;   then just return code
 

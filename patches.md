@@ -96,6 +96,21 @@ linked command with a private clock. HELP documents the same window.
   owned, and restores native 24-row operation on return. Equipment reporting
   uses cached hardware information and the console's saved entry mode. BIOS
   character-only output uses the console attribute, matching recovered XIOS.
+- DOS programs read IBM PC keys. While a console runs a DOS program, XIOS
+  console input returns AH=scan code and AL=ASCII, with AL=0 for function,
+  keypad, Alt-letter and Alt-digit keys, and programmed function keys do not
+  expand. The keyboard interrupt only records the scan code and modifiers;
+  native consoles and the native XIOS are unchanged. Ctrl-keypad and
+  Ctrl-Alt keys still switch consoles. Keypad 5, Alt-keypad number entry and
+  Alt with other keys return nothing. An arrow key left unread when a DOS
+  program ends appears as `^@` at the prompt, as on CDOS 4.1.
+  `tests/test_dos_keys.py` types 35 keys in PCE and checks them against the
+  IBM BIOS table (issue #38).
+- PCTMP DOS console input handles two-byte extended keys (00, scan code)
+  consistently. Status checks keep the 00 prefix and never read a scan byte
+  as Ctrl-C, Ctrl-S or Ctrl-Q. Buffered input (0Ah) and the Ctrl-S pause drop
+  extended keys. A NUL key no longer corrupts the next key. Checked by
+  `tests/test_dos_keys_unit.py` on the built PCTMP.
 - PCTMP validates EXE image placement against the actual allocation, excluding
   private loader storage and PSP, and reserves image plus MINALLOC. Both aligned
   and unaligned EXEs use the bounded scratch reader, avoiding final-record

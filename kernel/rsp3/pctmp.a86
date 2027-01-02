@@ -1839,6 +1839,7 @@ cleanup_mark_unused:
 	mov	byte ptr .dos_printer_echo,0
 	mov	byte ptr .dos_nested_console,0
 	mov	word ptr .bios_keyboard_pending,0
+	mov	byte ptr .dos_scan_pending,0
 	xor	ax,ax
 	ret
 
@@ -3409,6 +3410,7 @@ bios_keyboard_poll:
 bios_keyboard_read:
 	mov	ax,word ptr .bios_keyboard_pending
 	mov	word ptr .bios_keyboard_pending,0
+	mov	byte ptr .dos_scan_pending,0		; the whole key leaves here: no scan byte is owed
 	or	ax,ax
 	jnz	bios_keyboard_result
 	pushf
@@ -4081,10 +4083,21 @@ dos_input_wait:
 	call	bios_keyboard_wait
 	or	al,al
 	jnz	dos_input_return
+	or	ah,ah
+	jz	dos_input_return			; NUL character: no scan byte follows
 	mov	byte ptr .dos_scan_pending,0ffh
 	mov	word ptr .bios_keyboard_pending,ax
 dos_input_return:
 	ret
+; Read one byte for callers that accept text and controls only. An extended
+; key whose 00 prefix is read here is dropped together with its scan byte.
+dos_read_ascii:
+	call	raw_console_input
+	cmp	byte ptr .dos_scan_pending,0ffh
+	jne	dos_input_return
+	mov	byte ptr .dos_scan_pending,0
+	mov	word ptr .bios_keyboard_pending,0
+	jmps	dos_read_ascii
 
 
 ;------------------------------------------------------------------------------
@@ -4122,9 +4135,13 @@ control_echo_return:
 
 ; Poll with DOS Ctrl-C and Ctrl-S/Ctrl-Q handling. Preserve an ordinary key
 ; in the pending word; AL=FFh means available, AL=0 means none/resumed.
+; Only AL of a whole key is a control: a scan byte still owed to the program
+; is reported as available, and extended keys typed during a pause are dropped.
 dos_checked_status:
 	call	dos_poll_character
 	jz	dos_status_return
+	cmp	byte ptr .dos_scan_pending,0ffh
+	je	dos_status_available
 	call	raw_console_input
 	cmp	al,3
 	jne	dos_status_try_pause
@@ -4134,7 +4151,7 @@ dos_status_try_pause:
 	cmp	al,013h
 	jne	dos_status_pending
 dos_status_paused:
-	call	raw_console_input
+	call	dos_read_ascii
 	cmp	al,3
 	jne	dos_status_try_resume
 	mov	word ptr .bios_keyboard_pending,0
@@ -4147,7 +4164,9 @@ dos_status_try_resume:
 dos_status_return:
 	ret
 dos_status_pending:
+	mov	byte ptr .dos_scan_pending,0		; whole key again: its 00 prefix is undelivered
 	mov	word ptr .bios_keyboard_pending,ax
+dos_status_available:
 	mov	al,0ffh
 	ret
 ; Output CL unless suppressed, check pause/break, optionally echo to printer.
@@ -4264,7 +4283,7 @@ dos_line_next_key:
 	push	cx
 	push	bx
 dos_line_read_key:
-	call	raw_console_input
+	call	dos_read_ascii
 	pop	bx
 	pop	cx
 	cmp	al,0dh

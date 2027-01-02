@@ -1,7 +1,7 @@
 # CCP/M-86 integration inputs. The kernel supplies PC-MODE and native TMP.
 export PYTHONPATH=$(CURDIR)/../tools
 FIXTURES = work/os.img work/os-native.img work/data.img $(MENU_BOOTS) work/con.img
-RESULTS = work/disk_xios_unit.ok work/hd_capacity.ok work/con.ok work/rsp.ok work/paging.ok work/menu-files.ok
+RESULTS = work/disk_xios_unit.ok work/dos_keys_unit.ok work/dos_keys.ok work/hd_capacity.ok work/con.ok work/rsp.ok work/paging.ok work/menu-files.ok
 DISK_SIZES = 9
 DISK_GEOMETRY = --sectors
 VIDEO_PROFILE = ccpm86
@@ -67,6 +67,8 @@ work/con.img: $(KERNEL)/blank.raw work/t.cmd work/field.cmd $(ORDER) $(ASSETS)/d
 work/con.ok: work/con.img work/os-native.img
 work/rsp.ok: test_exe_header.py ../kernel/rsp3/tests/exe_header.asm
 work/disk_xios_unit.ok: ../kernel/con/xiosnat.con ../kernel/con/xiosnat.sym
+work/dos_keys_unit.ok: ../kernel/rsp3/pctmp.rsp ../kernel/rsp3/pctmp.sym
+work/dos_keys.ok: ../kernel/rsp3/tests/keys.asm
 work/hd_capacity.ok: $(COMMANDS)/hdmaint/tests/test_check_capacity.py
 
 # The menu must replace the old snapshot without leaving recovery files.

@@ -629,6 +629,122 @@ pcpausebytes            db      1dh,45h,0e1h,9dh,0c5h
 
                         endif
 
+; ---------------------------------------------------------------------------
+; Console input for a DOS session returns IBM BIOS key words: AH=scan code,
+; AL=ASCII, AL=0 for a key without a character. Programmed keys do not expand.
+; Native consoles are unchanged. Console-switch and window keys never come here.
+; ---------------------------------------------------------------------------
+; BX -> virtual console. ZF=1 when it has no DOS session. CF=0. Preserves AX.
+pcsessiontest:
+                        push    ax
+                        push    si
+                        xor     ax,ax
+                        mov     al,vsnumber
+                        mov     si,ax
+                        shl     si,1
+                        add     si,ax
+                        shl     si,1
+                        cmp     byte ptr pcsessions[si],0
+                        pop     si
+                        pop     ax
+                        ret
+
+; Function or keypad key. AL=programmed-key index, below lowpfks+highpfks.
+; Exit: ZF=1 native console, AX unchanged. ZF=0: AX=key word.
+pckeyfunction:
+                        call    pcsessiontest
+                        jz      pckeyfunctiondone
+                        cmp     al,20
+                        jae     pckeymodified
+                        push    bx
+                        mov     bx,offset pfkcodetbl             ; F1-F10 and keypad codes are the scan codes
+                        xlat    bx
+                        pop     bx
+                        jmps    pckeyextendedword
+pckeymodified:
+                        add     al,68h-20                        ; Alt-F1 is index 20, scan 68h
+                        cmp     al,68h+10
+                        jb      pckeyextendedword
+                        sub     al,30                            ; Shift-F1: 30 -> 54h. Ctrl-F1: 40 -> 5Eh
+pckeyextendedword:
+                        mov     ah,al
+                        xor     al,al
+                        or      ah,ah                            ; ZF=0
+pckeyfunctiondone:
+                        ret
+
+; Character key. AL=native character, DL=scan code, DH=modifiers at the press.
+; Exit: AX=key word and CF=0, or CF=1 when the IBM BIOS returns no key.
+; On a native console AX is unchanged.
+pckeyascii:
+                        call    pcsessiontest
+                        jz      pckeyasciidone
+                        mov     ah,dl
+                        test    dh,altbit
+                        jnz     pckeyalt
+                        cmp     dl,70                            ; Scroll Lock: only Ctrl-Break is a key
+                        jne     pckeynotscroll
+                        cmp     al,etx
+                        jne     pckeynone
+                        jmps    pckeyasciiok
+pckeynotscroll:
+                        cmp     dl,55                            ; PrtSc: the plain key is '*'
+                        jne     pckeynotprint
+                        cmp     al,dle
+                        jne     pckeyasciiok
+                        test    dh,ctrlbit
+                        jz      pckeynone                        ; Shift-PrtSc prints the screen on a PC
+                        mov     ax,7200h                         ; Ctrl-PrtSc
+                        jmps    pckeyasciiok
+pckeynotprint:
+                        test    dh,ctrlbit
+                        jnz     pckeycontrol
+                        cmp     dl,15                            ; Shift-Tab is a native form feed
+                        jne     pckeyasciiok
+                        cmp     al,ff
+                        jne     pckeyasciiok
+                        xor     al,al
+                        jmps    pckeyasciiok
+pckeycontrol:
+                        cmp     dl,28                            ; Ctrl-Enter is a line feed
+                        jne     pckeyasciiok
+                        mov     al,lf
+pckeyasciiok:
+                        clc
+pckeyasciidone:
+                        ret
+; Alt sets bit 7 natively. A PC returns AL=0 for letters and the digit row,
+; and no key for the others.
+pckeyalt:
+                        xor     al,al
+                        cmp     dl,2
+                        jb      pckeynone
+                        cmp     dl,13
+                        ja      pckeyaltletter
+                        add     ah,76h                           ; Alt-1 .. Alt-= are 78h .. 83h
+                        jmps    pckeyasciiok
+pckeyaltletter:
+                        cmp     dl,16
+                        jb      pckeynone
+                        cmp     dl,25
+                        jbe     pckeyasciiok
+                        cmp     dl,30
+                        jb      pckeynone
+                        cmp     dl,38
+                        jbe     pckeyasciiok
+                        cmp     dl,44
+                        jb      pckeynone
+                        cmp     dl,50
+                        jbe     pckeyasciiok
+pckeynone:
+                        stc
+                        ret
+
+; Written together by the keyboard interrupt with each key, read as one word:
+; scan code, then modifiers in down_bits layout.
+pckeyscan               db      0
+pckeymods               db      0
+
 ; Private experimental state; no virtual-screen layout or production ABI change.
 pckeydown               db      0
 pckeylatches            db      0,0,0,0

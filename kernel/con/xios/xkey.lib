@@ -205,6 +205,12 @@ savekeycode:
                         and     al,07fh                          ;mask off sign bit from table
 savewithmsb:
                         mov     keyvalue,al                      ;save the character
+                        if      PCMODEXIOS
+                        mov     ah,scancode                      ;record the key for DOS sessions
+                        mov     pckeyscan,ah
+                        mov     ah,downbits
+                        mov     pckeymods,ah
+                        endif
                         mov     dx,keyflag                       ;get the flag number
                         cmp     dx,wwflag                        ;if keys to window manager
                         jnz     setkeyflag                       ;  then inform status flag
