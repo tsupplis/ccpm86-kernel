@@ -64,7 +64,7 @@ work/con.img: $(KERNEL)/blank.raw work/t.cmd work/field.cmd $(ORDER) $(ASSETS)/d
 	cd $(ASSETS) && cpmcp -f ccpm86-320 $(CURDIR)/work/con.raw $(abspath $(filter %.cmd,$^)) 0:
 	$(PYTHON) $(ORDER) twist work/con.raw $@
 
-work/con.ok: work/con.img
+work/con.ok: work/con.img work/os-native.img
 work/rsp.ok: test_exe_header.py ../kernel/rsp3/tests/exe_header.asm
 work/disk_xios_unit.ok: ../kernel/con/xiosnat.con ../kernel/con/xiosnat.sym
 work/hd_capacity.ok: $(COMMANDS)/hdmaint/tests/test_check_capacity.py

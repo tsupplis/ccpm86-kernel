@@ -63,7 +63,40 @@ def check(name, second):
         guest.type_command(';abc')
         guest.key('+Ctrl c -Ctrl')
         guest.wait_for(lambda t: body(t).endswith('B>;abc^CB>'))
+        # From the first row of a two-row command the cursor first goes to
+        # the end: the text stays whole and the next prompt is below it.
+        line = ';' + 'b' * 99
+        guest.type_command(line)
+        guest.key('Home')
+        guest.key('+Ctrl c -Ctrl')
+        guest.wait_for(lambda t: body(t).endswith('B>' + line + '^CB>'))
         print(name, 'PASS Ctrl-C cancels the prompt line', flush=True)
+
+        # Ctrl-U and Ctrl-R leave the line the same way: '#' follows the whole
+        # text and the new row starts below it. Ctrl-R keeps the cursor.
+        guest.type_command(line)
+        guest.key('Home')
+        guest.key('+Ctrl u -Ctrl')
+        guest.type_command(';u')
+        guest.wait_for(lambda t: body(t).endswith('B>' + line + '#  ;u'))
+        guest.key('Return')
+        guest.wait_for(lambda t: body(t).endswith('B>'))
+        guest.type_command(line)
+        guest.key('Home')
+        guest.key('+Ctrl r -Ctrl')
+        guest.key('x')
+        guest.wait_for(lambda t: body(t).endswith('B>' + line + '#  x' + line))
+        guest.key('Return')
+        guest.wait_for(lambda t: body(t).endswith(line + 'B>'))
+        # Ctrl-E continues below the whole text, from the first column.
+        guest.type_command(line)
+        guest.key('Home')
+        guest.key('+Ctrl e -Ctrl')
+        guest.key('x')
+        guest.wait_for(lambda t: body(t).endswith('B>' + line + 'x' + line))
+        guest.key('Return')
+        guest.wait_for(lambda t: body(t).endswith(line + 'B>'))
+        print(name, 'PASS Ctrl-U, Ctrl-R and Ctrl-E leave a two-row line from its end', flush=True)
 
         def cells(*keys):
             """Press keys; return the cells where the cursor was then seen."""
@@ -92,6 +125,38 @@ def check(name, second):
             assert seen[-1] == after and len(seen) <= 3, (name, case, seen, after)
         guest.wait_for(lambda t: body(t).endswith('B>'))
         print(name, 'PASS hidden repaint, Home, End and kill', flush=True)
+
+        # A key rewrites only the cells from the first byte it changes, and
+        # a move to the right replays only the cells it crosses. Mark the
+        # cells of the line on the screen, press the key, and read back which
+        # marks the editor replaced, and with what.
+        mark = 0xB1
+        text = ';abcdefgh'
+        guest.type_command(text)
+        guest.wait_for(lambda t: body(t).endswith('B>' + text))
+        start = guest.cursor() - len(text)
+        for case, before, marked, key, kept, written in (
+                ('append', [], 9, 'i', 9, 'i'),
+                ('Backspace at end', [], 10, 'Backspace', 9, ' '),
+                ('Home', [], 9, 'Home', 9, ''),
+                ('Right', [], 9, 'Right', 0, ';'),
+                ('insert after the first byte', [], 9, 'x', 1, 'xabcdefgh'),
+                ('End', [], 10, 'End', 2, 'abcdefgh'),
+                ('Left', [], 10, 'Left', 10, ''),
+                ('insert in the middle', ['Left', 'Left'], 10, 'y', 7, 'yfgh'),
+                ('Delete in the middle', [], 11, 'Delete', 8, 'gh ')):
+            for moved in before:
+                guest.key(moved)
+            for cell in range(start, start + marked):
+                guest.send(f'e b800:{2 * cell:x} {mark:x}')
+            guest.key(key)
+            data = guest.display()[1]
+            wanted = (bytes([mark]) * kept + written.encode()).ljust(marked, bytes([mark]))
+            shown = data[2 * start:2 * (start + len(wanted)):2]
+            assert shown == wanted, (name, case, shown, wanted)
+        guest.key('Return')
+        guest.wait_for(lambda t: body(t).endswith('B>'))
+        print(name, 'PASS each key rewrites only from its first changed byte', flush=True)
 
 
 if __name__ == '__main__':

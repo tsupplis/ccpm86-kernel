@@ -350,24 +350,31 @@ ed_notx:
     jmp ed_read
 ed_notu:
     cmp dl,ctlr ! jne ed_notr
+    push ed_pos[bp]             ; the retyped line keeps its cursor
     call ed_newline
-    jmp ed_retype
+    jmps ed_kept
 ed_notr:
     cmp dl,ctle ! jne ed_note
+    push ed_pos[bp]             ; the new row starts below the whole text
+    call ed_tail
     mov dl,cr ! call ed_raw
     mov dl,lf ! call ed_raw
     mov ed_origin[bp],0
     mov ed_col[bp],0 ! mov ed_end[bp],0
     mov c_column[si],0
     mov c_strtcol[si],0
+ed_kept:
+    pop ed_pos[bp]
     jmp ed_retype
 ed_note:
     ; PIN hands ^C to a TMP prompt (pcm_prompt) after its own processing, and
-    ; the prompt cancels the line. Elsewhere ^C only arrives as data.
+    ; the prompt cancels the line. Elsewhere ^C only arrives as data. ^C is
+    ; shown after the whole text, so the next prompt starts below it.
     cmp dl,ctlc ! jne ed_insert
     mov di,rlr
     test p_conmode[di],pcm_prompt ! jz ed_insert
-    call ed_echo
+    call ed_tail
+    mov dl,ctlc ! call ed_echo
     xor bx,bx
     jmp ed_finish
 
@@ -685,6 +692,8 @@ ed_erased:
 
 ed_newline:
     ; Preserve the historical #/newline retype convention and prompt indent.
+    ; '#' follows the whole text, so the new row starts below it.
+    call ed_tail
     call ed_hide
     mov dl,'#' ! call ed_raw
     mov dl,cr ! call ed_raw

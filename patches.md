@@ -26,7 +26,8 @@ linked command with a private clock. HELP documents the same window.
   a move or erase of more than one cell.
 - **Prompt Ctrl-C:** PIN still attempts the abort and resets the drives, then
   queues `^C` for a process reading with console mode `pcm_prompt` (0800h,
-  set by a TMP prompt). Function 10 echoes `^C` and returns an empty line.
+  set by a TMP prompt). Function 10 moves to the end of the text, echoes
+  `^C` there and returns an empty line.
 - **CCP/TMP commands:** built-in CLS and SYSDISK, bare `?` for quick help and
   `? topic` for HELP. Command errors distinguish syntax, unavailable drives,
   memory/resources and loader failures. Unknown errors include their number.
